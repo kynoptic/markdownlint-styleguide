@@ -35,3 +35,5 @@ See https://semver.org/spec/v2.0.0.html for details <!-- ✅ -->
 
 
 
+Use the and/or operator in logic. <!-- ✅ -->
+A/B testing improves results. <!-- ✅ -->
