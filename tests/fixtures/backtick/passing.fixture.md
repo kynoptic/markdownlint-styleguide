@@ -1,39 +1,75 @@
-<!-- markdownlint-disable MD041 MD013 MD032 -->
+# Backtick passing fixture
+
+## File paths and filenames
+
 Look in the `src/utils` directory <!-- ✅ -->
+Edit the `settings.json` file in the `.vscode/` folder <!-- ✅ -->
+Save the results to `output/results.csv` <!-- ✅ -->
+Move the image to `assets/images/hero.png` <!-- ✅ -->
+The config is stored in `config.yaml` <!-- ✅ -->
 
-Open the `README.md` file <!-- ✅ -->
+## Commands and CLI usage
 
-Run `./build.sh` to start the build <!-- ✅ -->
+Run `npm install` to set up dependencies <!-- ✅ -->
+Use `git status` to check your branch <!-- ✅ -->
+Start the server with `yarn dev` <!-- ✅ -->
+Enable execution using `chmod +x deploy.sh` <!-- ✅ -->
+Add the alias with `alias gs='git status'` <!-- ✅ -->
 
-Use `print('hello')` for output <!-- ✅ -->
+## Functions and code snippets
 
-Look in `src/utils/test.js`. <!-- ✅ -->
+Call `fetchUserData(token)` to retrieve the user object <!-- ✅ -->
+Use `Array.prototype.map()` for transformation <!-- ✅ -->
+The method `toISOString()` returns a UTC string <!-- ✅ -->
+Use `console.log()` to debug the response <!-- ✅ -->
+Wrap it in `Promise.all()` to run in parallel <!-- ✅ -->
 
-Run `mycmd(arg1, arg2)` to start <!-- ✅ -->
+## Inline literals and expressions
 
-Find details at https://example.com/path/to/file.js <!-- ✅ -->
+Set the `NODE_ENV` variable to `production` <!-- ✅ -->
+Update your path with `export PATH="$PATH:/usr/local/bin"` <!-- ✅ -->
+The regex `/^[a-z0-9-]+$/` matches kebab-case strings <!-- ✅ -->
+Reference the `type: module` setting in `package.json` <!-- ✅ -->
+Use `#define PI 3.14` in your header file <!-- ✅ -->
 
-Node.js is our runtime <!-- ✅ -->
+## Valid markdown links and URLs
 
-We support React.js for UI <!-- ✅ -->
+See the full spec at [semver.org](https://semver.org/spec/v2.0.0.html) <!-- ✅ -->
+Refer to [README](./README.md) for setup instructions <!-- ✅ -->
+Open [docs/index.md#Getting-Started](docs/index.md#Getting-Started) <!-- ✅ -->
+Visit [localhost:8000](http://localhost:8000) to test locally <!-- ✅ -->
 
-Please run tests in CI/CD <!-- ✅ -->
+## Images and embeds
 
-Use abbreviations like e.g. and i.e. <!-- ✅ -->
+![Diagram](./assets/architecture-diagram.png) <!-- ✅ -->
+![[project-flow.png#details]] <!-- ✅ -->
+![[report-summary.md#Results]] <!-- ✅ -->
+![[quote-block^e5d1ab]] <!-- ✅ -->
 
-Our code uses import/export syntax <!-- ✅ -->
+## UI and keyboard syntax
 
-See https://semver.org/spec/v2.0.0.html for details <!-- ✅ -->
+Click the `Submit` button to proceed <!-- ✅ -->
+Use `Ctrl + C` to interrupt the process <!-- ✅ -->
+Press `Cmd + Shift + P` to open the command palette <!-- ✅ -->
+Toggle `Settings > Editor > Line Wrapping` <!-- ✅ -->
 
+## Tables and properties
 
+| **Key**      | **Value**         |
+|--------------|------------------|
+| `apiKey`     | `sk-123abc...`   |
+| `timeout`    | `5000`           | <!-- ✅ -->
 
+Set `priority: high` in the frontmatter <!-- ✅ -->
 
+## Math and formulas
 
+Use the formula `a^2 + b^2 = c^2` for right triangles <!-- ✅ -->
+`E = mc^2` describes the relationship between energy and mass <!-- ✅ -->
+The sigmoid function is `1 / (1 + e^-x)` <!-- ✅ -->
 
+## Miscellaneous inline code and idioms
 
-
-
-
-
-Use the and/or operator in logic. <!-- ✅ -->
-A/B testing improves results. <!-- ✅ -->
+Write a quick bash loop like `for f in *.jpg; do ...; done` <!-- ✅ -->
+Escape special characters with `\n`, `\t`, or `\\` <!-- ✅ -->
+Markdown supports `**bold**`, `_italic_`, and `\`escapes\`` <!-- ✅ -->
