@@ -1,9 +1,9 @@
 /**
  * @feature False Positive Audit - Round 10
  *
- * Tests for false positives discovered in validation loop on 2026-01-26.
- * Issues found across: consumer-repo, document-conversion,
- * markdown-drafting repos.
+ * Tests for false positives discovered in a validation loop.
+ * Issues found across a consumer repository and other real-world projects,
+ * including document-conversion and markdown-drafting repos.
  */
 import { lint } from 'markdownlint/promise';
 import sentenceCaseHeading from '../../src/rules/sentence-case-heading.js';

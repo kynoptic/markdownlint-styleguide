@@ -246,7 +246,7 @@ Feature tests reference fixtures via absolute paths. Integration tests also gene
 
 Use this validation loop to identify and fix false positives when improving rules:
 
-1. **Run auto-fix on a consumer repository** (e.g. consumer-repo):
+1. **Run auto-fix on a consumer repository**:
 
    ```bash
    cd /path/to/consumer-repo

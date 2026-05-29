@@ -1,5 +1,5 @@
 /**
- * @fileoverview Tests for false positives discovered in consumer-repo repository.
+ * @fileoverview Tests for false positives discovered in a consumer repository.
  * These tests capture specific patterns that were incorrectly flagged during auto-fix.
  */
 
@@ -26,7 +26,7 @@ async function lintWithRule(content, rule, config = {}) {
   return result.test || [];
 }
 
-describe('BCE false positives from consumer-repo', () => {
+describe('BCE false positives from a consumer repo', () => {
   describe('abbreviation plurals should NOT be flagged', () => {
     const abbreviationPlurals = [
       'PRs',
@@ -91,7 +91,7 @@ describe('BCE false positives from consumer-repo', () => {
     });
 
     test('SharePoint in documentation context', async () => {
-      const content = `Creates internal documentation pages for the ABC IT SharePoint intranet.`;
+      const content = `Creates internal documentation pages for the IT SharePoint intranet.`;
       const errors = await lintWithRule(content, backtickCodeElements);
       const relevantErrors = errors.filter(e => e.context === 'SharePoint');
       expect(relevantErrors).toHaveLength(0);
@@ -161,7 +161,7 @@ describe('BCE false positives from consumer-repo', () => {
   });
 });
 
-describe('Sentence-case false positives from consumer-repo', () => {
+describe('Sentence-case false positives from a consumer repo', () => {
   describe('language names should remain capitalized', () => {
     test('English should remain capitalized in headings', async () => {
       // "American English" - English is a language name (proper noun)

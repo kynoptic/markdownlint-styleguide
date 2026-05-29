@@ -1,7 +1,7 @@
 /**
  * @fileoverview Tests for false positives discovered across multiple repos (Round 9).
- * Issues found during 2026-01-26 validation loop on email-conversion, newsletter-repo,
- * and document-conversion repositories.
+ * Issues found during a validation loop on several real-world repositories, including
+ * email-conversion and document-conversion projects.
  */
 
 import { lint } from 'markdownlint/promise';
