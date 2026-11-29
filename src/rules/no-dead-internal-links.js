@@ -91,8 +91,16 @@ function extractHeadings(content) {
     headings.push(slug);
   };
 
+  // Code blocks create no headings, so a "## Repeat" line inside one must not
+  // advance the occurrence counter.
+  const context = buildLineContext(lines);
+
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+
+    if (context.isInFencedCode(i)) {
+      continue;
+    }
 
     // Match ATX headings (# Heading)
     const atxMatch = line.match(/^#{1,6}\s+(.+)/);

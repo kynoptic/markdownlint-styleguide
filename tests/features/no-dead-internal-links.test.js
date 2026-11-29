@@ -1175,6 +1175,23 @@ See [Foo](#foo-).
       expect(errors).toHaveLength(1);
       expect(errors[0].detail).toContain('Heading anchor "#foo-" not found in current file');
     });
+
+    test('should not count a heading line inside fenced code toward repeat suffixes', () => {
+      const markdown = [
+        '## Repeat',
+        '',
+        '```markdown',
+        '## Repeat',
+        '```',
+        '',
+        'See [the heading](#repeat) and [a second one](#repeat-1).'
+      ].join('\n');
+
+      const errors = runRuleWithContent(markdown, testFile);
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0].detail).toContain('Heading anchor "#repeat-1" not found in current file');
+    });
   });
 
   describe('code-block blindness', () => {
