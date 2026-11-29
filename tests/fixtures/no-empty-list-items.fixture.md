@@ -18,6 +18,8 @@
 - Item with nested list <!-- ✅ -->
   - Nested item <!-- ✅ -->
 
+- > Quoted item <!-- ✅ -->
+
 ## Invalid cases (should trigger the rule)
 
 ### Unordered empty items
@@ -45,3 +47,9 @@
 -   <!-- ❌ -->
 *    <!-- ❌ -->
 1.    <!-- ❌ -->
+
+### Empty item in a nested list
+
+- Outer item <!-- ✅ -->
+  - Inner item <!-- ✅ -->
+  -  <!-- ❌ -->

@@ -8,68 +8,119 @@
  * @typedef {import("markdownlint").RuleOnError} RuleOnError
  */
 
-/** Token types micromark uses for a nested list. */
-const NESTED_LIST_TYPES = new Set(["listOrdered", "listUnordered"]);
+/** Token types micromark uses for a list. */
+const LIST_TYPES = new Set(["listOrdered", "listUnordered"]);
+
+/** Matches an HTML comment, including one left unterminated. */
+const HTML_COMMENT_PATTERN = /<!--[\s\S]*?(?:-->|$)/g;
 
 /**
- * Reports whether a token carries list item content.
- * A "content" token always does. A nested list token only does when one of its
- * own items carries content, so "1. 1." (an empty inner marker) stays empty
- * however deep the nesting goes.
- * @param {object} [token] - Micromark token to inspect
+ * Reports whether a token carries rendered list item content.
+ *
+ * Any block that renders something counts: a paragraph, blockquote, code
+ * block, table, heading, thematic break, HTML block, and so on. Two cases do
+ * not. An HTML block holding only comments renders an empty bullet, so a
+ * comment-only item such as "- <!-- note -->" counts as empty. A nested list
+ * only counts when one of its own items carries content, so "1. 1." (an empty
+ * inner marker) stays empty however deep the nesting goes.
+ * @param {object} token - Micromark token that follows a list item marker
  * @returns {boolean} True when the token carries content
  */
 function carriesContent(token) {
-  if (!token) {
+  // A list inside a blockquote repeats the ">" prefix between its items.
+  if (token.type === "blockQuotePrefix") {
     return false;
   }
-  if (token.type === "content") {
-    return true;
+  if (LIST_TYPES.has(token.type)) {
+    return listCarriesContent(token);
   }
-  if (!NESTED_LIST_TYPES.has(token.type)) {
-    return false;
+  if (token.type === "htmlFlow") {
+    return token.text.replace(HTML_COMMENT_PATTERN, "").trim() !== "";
   }
-  return (token.children || []).some((child) => carriesContent(child));
+  // Indent, line endings, and blank lines are whitespace and render nothing.
+  return token.text.trim() !== "";
+}
+
+/**
+ * Reports whether the item whose marker sits at `prefixIndex` carries content.
+ * The item owns every sibling up to the next marker, so the walk steps past
+ * blank lines and indentation rather than reading only the next sibling.
+ * @param {object[]} children - Child tokens of a list
+ * @param {number} prefixIndex - Index of the item's listItemPrefix
+ * @returns {boolean} True when the item carries content
+ */
+function itemCarriesContent(children, prefixIndex) {
+  for (let i = prefixIndex + 1; i < children.length; i++) {
+    if (children[i].type === "listItemPrefix") {
+      return false;
+    }
+    if (carriesContent(children[i])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Reports whether any item of a list carries content.
+ * @param {object} list - Micromark list token
+ * @returns {boolean} True when at least one item carries content
+ */
+function listCarriesContent(list) {
+  const children = list.children || [];
+  return children.some(
+    (child, i) =>
+      child.type === "listItemPrefix" && itemCarriesContent(children, i),
+  );
 }
 
 /**
  * Main rule implementation using micromark tokens.
- * Detects list items that have no content (only whitespace after the marker).
+ * Detects list items with no rendered content, at any nesting depth.
  * @param {RuleParams} params - Parsed Markdown input
  * @param {RuleOnError} onError - Callback to report violations
  */
 function noEmptyListItems(params, onError) {
-  const tokens = params.parsers?.micromark?.tokens || [];
+  // "1. 1." puts an empty outer and an empty inner marker on one line; both
+  // would delete the same line, so report each line once.
+  const reportedLines = new Set();
 
-  for (const token of tokens) {
-    if (token.type !== "listUnordered" && token.type !== "listOrdered") {
-      continue;
-    }
-
-    const children = token.children || [];
-    for (let i = 0; i < children.length; i++) {
-      if (children[i].type !== "listItemPrefix") {
-        continue;
-      }
-
-      // The sibling after a prefix carries the item's content. It is a
-      // "content" token normally, but micromark nests a whole list token
-      // there when the item's text itself starts with a list marker
-      // (for example "1. 1. text"), so inspect that nested list too.
-      const hasContent = carriesContent(children[i + 1]);
-
-      if (!hasContent) {
-        onError({
-          lineNumber: children[i].startLine,
-          detail: "Empty list item found",
-          context: params.lines[children[i].startLine - 1].trim(),
-          fixInfo: {
-            deleteCount: -1,
-          },
+  /**
+   * Validates every item of every list among the tokens, recursively.
+   * @param {object[]} tokens - Micromark tokens to walk
+   */
+  function walk(tokens) {
+    for (const token of tokens) {
+      if (LIST_TYPES.has(token.type)) {
+        const children = token.children || [];
+        children.forEach((child, i) => {
+          if (child.type !== "listItemPrefix") {
+            return;
+          }
+          const lineNumber = child.startLine;
+          if (itemCarriesContent(children, i) || reportedLines.has(lineNumber)) {
+            return;
+          }
+          reportedLines.add(lineNumber);
+          onError({
+            lineNumber,
+            detail: "Empty list item found",
+            context: params.lines[lineNumber - 1].trim(),
+            fixInfo: {
+              deleteCount: -1,
+            },
+          });
         });
+      }
+      // markdownlint re-parses HTML block content into children; those are
+      // not real lists in the document, so do not descend into them.
+      if (token.type !== "htmlFlow") {
+        walk(token.children || []);
       }
     }
   }
+
+  walk(params.parsers?.micromark?.tokens || []);
 }
 
 /** @type {Rule} */

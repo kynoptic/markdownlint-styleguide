@@ -159,3 +159,59 @@ describe("no-empty-list-items rule with empty nested lists", () => {
     expect(results.test).toEqual([]);
   });
 });
+
+/**
+ * Lint a string with only this rule enabled and return its violations.
+ * @param {string} text - Markdown to lint
+ * @returns {Promise<object[]>} Violations for the string
+ */
+async function lintString(text) {
+  const results = await lint({
+    strings: { test: text },
+    customRules: [noEmptyListItems],
+    config: { default: false, "no-empty-list-items": true },
+  });
+  return results.test;
+}
+
+describe("no-empty-list-items rule with block content", () => {
+  test.each([
+    ["a blockquote", "- > a quoted line\n"],
+    ["an indented code block", "-     an indented code block\n"],
+    ["a fenced code block", "- ```\n  code\n  ```\n"],
+    ["an HTML block", "- <div>html block</div>\n"],
+    ["a thematic break", "1. ---\n"],
+    ["an ATX heading", "- # a heading\n"],
+    ["a setext heading", "- a heading\n  ---\n"],
+    ["a table", "- | a | b |\n  | - | - |\n  | 1 | 2 |\n"],
+    ["an HTML block with text after a comment", "- <!-- note --> visible text\n"],
+  ])("should not flag an item when its content is %s", async (_name, text) => {
+    expect(await lintString(text)).toEqual([]);
+  });
+
+  test("should not flag an item when a blockquote follows a blank first line", async () => {
+    expect(await lintString("-\n  > a quoted line\n")).toEqual([]);
+  });
+
+  test("should flag an item when its only content is an HTML comment", async () => {
+    const violations = await lintString("- <!-- note -->\n");
+    expect(violations.map((v) => v.lineNumber)).toEqual([1]);
+  });
+
+  test("should flag an item when its only content is several HTML comments", async () => {
+    const violations = await lintString("- <!-- a -->\n  <!-- b -->\n- text\n");
+    expect(violations.map((v) => v.lineNumber)).toEqual([1]);
+  });
+});
+
+describe("no-empty-list-items rule with nested lists", () => {
+  test("should flag an empty item when it sits in an indented sublist", async () => {
+    const violations = await lintString("- outer\n  - inner one\n  -\n");
+    expect(violations.map((v) => v.lineNumber)).toEqual([3]);
+  });
+
+  test("should flag an empty item when it sits in a list inside a blockquote", async () => {
+    const violations = await lintString("> - \n> - x\n");
+    expect(violations.map((v) => v.lineNumber)).toEqual([1]);
+  });
+});
