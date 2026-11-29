@@ -30,7 +30,7 @@ describe('headingToAnchor', () => {
     expect(headingToAnchor('Alpha \t Beta')).toBe('alpha--beta');
   });
 
-  test('should keep edge hyphens when punctuation at the edges is stripped', () => {
+  test('test_should_keep_edge_hyphens_when_edge_punctuation_is_stripped', () => {
     expect(headingToAnchor('— Alpha —')).toBe('-alpha-');
   });
 });
