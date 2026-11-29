@@ -4,11 +4,12 @@
  * @fileoverview Tests for no-literal-ampersand rule.
  */
 
-import { describe, test, expect } from '@jest/globals';
+import { describe, test, expect, afterEach } from '@jest/globals';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { lint } from 'markdownlint/promise';
 import noLiteralAmpersandRule from '../../src/rules/no-literal-ampersand.js';
+import { initTelemetry } from '../../src/rules/autofix-telemetry.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -414,6 +415,29 @@ function test() {
 
       expect(errors.map((e) => e.range[0])).toEqual([21]);
       expect(errors[0].fixInfo).toMatchObject({ editColumn: 21, insertText: 'and' });
+    });
+
+    describe('telemetry', () => {
+      afterEach(() => {
+        initTelemetry({ enabled: false });
+      });
+
+      test('should record no applied decision when the fix is withheld', () => {
+        const telemetry = initTelemetry({ enabled: true });
+        const errors = runRuleWithContent('He said "dogs & cats.');
+
+        expect(errors).toHaveLength(1);
+        expect(telemetry.getData().decisions).toEqual([]);
+      });
+
+      test('should record an applied decision when the fix is offered', () => {
+        const telemetry = initTelemetry({ enabled: true });
+        runRuleWithContent('Dogs & cats.');
+
+        expect(telemetry.getData().decisions.map((d) => [d.rule, d.applied])).toEqual([
+          ['no-literal-ampersand', true]
+        ]);
+      });
     });
   });
 

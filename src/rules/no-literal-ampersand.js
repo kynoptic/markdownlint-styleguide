@@ -455,29 +455,32 @@ function noLiteralAmpersand(params, onError) {
     for (let pos = 0; pos < line.length; pos++) {
       if (line[pos] === '&') {
         if (shouldFlagAmpersand(line, pos, skipInlineCode, exceptions, spans)) {
-          // Replacing the ampersand is safe except on an unclosed-quote line (below)
-          const basicFixInfo = {
-            editColumn: pos + 1,
-            deleteCount: 1,
-            insertText: 'and'
-          };
-          const safeFixInfo = createSafeFixInfo(
-            basicFixInfo,
-            'no-literal-ampersand',
-            '&',
-            'and',
-            { line }
-          );
+          // Quotes pair per line, so an unclosed one may close on the next
+          // line and put this ampersand inside quoted text (#350). The
+          // warning stays; withhold the fix rather than rewrite a quotation,
+          // and never build it, so telemetry cannot log it as applied.
+          let safeFixInfo;
+          if (!hasUnclosedQuote) {
+            const basicFixInfo = {
+              editColumn: pos + 1,
+              deleteCount: 1,
+              insertText: 'and'
+            };
+            safeFixInfo = createSafeFixInfo(
+              basicFixInfo,
+              'no-literal-ampersand',
+              '&',
+              'and',
+              { line }
+            );
+          }
 
           onError({
             lineNumber,
             detail: 'Use "and" instead of literal ampersand (&)',
             context: `"${line.trim()}"`,
             range: [pos + 1, 1], // +1 for 1-based column
-            // Quotes pair per line, so an unclosed one may close on the next
-            // line and put this ampersand inside quoted text (#350). The
-            // warning stays; withhold the fix rather than rewrite a quotation.
-            fixInfo: hasUnclosedQuote ? undefined : safeFixInfo
+            fixInfo: safeFixInfo
           });
         }
       }
