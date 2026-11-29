@@ -237,6 +237,50 @@ describe('issue #343 — placeholders are restored, and an underscore inside a w
   });
 });
 
+describe('a fix never changes the casing of an underscore, path or filename token', () => {
+  // Treating an intraword underscore as plain text (#343) exposed tokens the
+  // emphasis pass used to hide behind a placeholder, and their candidate fixes
+  // lowercased them. A token with an intraword underscore, a slash, or a file
+  // extension is protected by the guard, so any fix that would change its
+  // casing is withheld. A violation elsewhere on the line may still be reported.
+  test.each([
+    '## Set MAX_RETRY_COUNT value',
+    '## Using MAX_RETRY_COUNT',
+    '## Set MY_SECRET_KEY value',
+    '## Set `a` MAX_RETRY_COUNT Here',
+    '- **Set LOG_LEVEL_DEBUG value** now',
+    '## Set easy_Anti_Cheat value',
+    '- **Set easy_Anti_Cheat value** now'
+  ])('GIVEN the underscore constant in %s WHEN autofixed THEN it survives verbatim', async (input) => {
+    for (const violation of await violations(input)) {
+      expect(violation.fixInfo).toBeFalsy();
+    }
+    expect(await autofix(input)).toBe(input);
+  });
+
+  test.each([
+    '## Read src/My_Module_Name.js Carefully',
+    '## Read docs/Guide Carefully',
+    '## Open README.md Now',
+    '## Edit Config.yaml Today'
+  ])('GIVEN the path or filename in %s WHEN autofixed THEN it survives verbatim', async (input) => {
+    const found = await violations(input);
+    expect(found.length).toBeGreaterThan(0);
+    for (const violation of found) {
+      expect(violation.fixInfo).toBeFalsy();
+    }
+    expect(await autofix(input)).toBe(input);
+  });
+
+  // Protection withholds only a fix that would recase the token: a fix that
+  // leaves it verbatim is still offered.
+  test.each([
+    ['## Read src/my_module.js Carefully', '## Read src/my_module.js carefully']
+  ])('GIVEN %s WHEN autofixed THEN the rest of the line is still fixed', async (input, expected) => {
+    expect(await autofix(input)).toBe(expected);
+  });
+});
+
 describe('the corrupting-fix guard', () => {
   const line = '- **Configure useEffect Now** and more';
   const original = 'Configure useEffect Now';
@@ -402,14 +446,14 @@ describe('the limits this change does not reach', () => {
 
   // The one shape the exemption still misses: an all-caps compound with no
   // recognized-acronym segment. #340 exempts HTTP_CLIENT because HTTP is a
-  // configured acronym; MAX_RETRIES has no such segment, so nothing protects it,
-  // nothing withholds the fix, and the identifier is still flattened.
-  test.each([
-    ['## MAX_RETRIES Setup', '## Max_retries setup']
-  ])('GIVEN %s WHEN autofixed THEN the uppercase-underscore identifier is still flattened',
-    async (input, expected) => {
-      expect(await autofix(input)).toBe(expected);
-    });
+  // configured acronym; MAX_RETRIES has no such segment, so it is still
+  // reported. It used to be flattened to Max_retries as well; its intraword
+  // underscore now makes the guard withhold that fix (#343).
+  test('GIVEN ## MAX_RETRIES Setup WHEN linted THEN it is still reported, with the fix withheld', async () => {
+    const found = await violations('## MAX_RETRIES Setup');
+    expect(found.length).toBeGreaterThan(0);
+    expect(await autofix('## MAX_RETRIES Setup')).toBe('## MAX_RETRIES Setup');
+  });
 
   // A limit this file used to record that #340 has since lifted: HTTP_CLIENT was
   // reported and flattened to Http_client. It is now clean outright. Pinned here

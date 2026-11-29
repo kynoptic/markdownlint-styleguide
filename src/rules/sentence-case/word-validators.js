@@ -174,6 +174,33 @@ export function isExemptCodeToken(token) {
 }
 
 /**
+ * Token shapes whose casing is meaningful to a machine rather than to a reader:
+ * an underscore between two word characters (`MAX_RETRY_COUNT`,
+ * `easy_Anti_Cheat`), a path separator (`src/My_Module.js`, `docs/Guide`), or a
+ * trailing file extension (`README.md`, `Config.yaml`).
+ */
+const INTRAWORD_UNDERSCORE_PATTERN = /[\p{L}\p{N}]_+[\p{L}\p{N}]/u;
+const FILE_EXTENSION_PATTERN = /[\p{L}\p{N}_-]\.[A-Za-z][A-Za-z0-9]{0,4}$/u;
+
+/**
+ * Determines whether a token's casing must survive a fix even though the token
+ * is not recognized as a code identifier. Reporting is unaffected: the token may
+ * still be flagged, but the fix guard withholds any candidate that recases it,
+ * so an unrecognized constant, path, or filename is never rewritten (#343).
+ *
+ * @param {string} token A whitespace-delimited token from the source text.
+ * @returns {boolean} True when no fix may change the token's casing.
+ */
+function hasCasingSensitiveShape(token) {
+  const core = token.replace(IDENTIFIER_AFFIX_LEAD, '').replace(IDENTIFIER_AFFIX_TRAIL, '');
+  return (
+    INTRAWORD_UNDERSCORE_PATTERN.test(core) ||
+    core.includes('/') ||
+    FILE_EXTENSION_PATTERN.test(core)
+  );
+}
+
+/**
  * Splits a token into the surrounding punctuation the fix builder's word loop
  * peels off and the core it keys the casing dictionary on.
  *
@@ -261,6 +288,8 @@ function configuredPhraseWords(tokens, specialCasedTerms) {
  * position each one holds among the span's whitespace-delimited tokens and every
  * replacement that is legitimate there. The fix guard in fix-builder.js checks
  * exactly these tokens at exactly these positions, from this one derivation (#342).
+ * A token is listed when it is an exempt code identifier or has a
+ * casing-sensitive shape (see hasCasingSensitiveShape).
  *
  * A token is always allowed to survive verbatim. It is additionally allowed to
  * become the casing the configuration forces on it, because the reporting paths
@@ -284,7 +313,7 @@ export function exemptCodeTokens(text, specialCasedTerms = {}) {
 
   return tokens
     .map((token, index) => ({ token, index }))
-    .filter(({ token }) => isExemptCodeToken(token))
+    .filter(({ token }) => isExemptCodeToken(token) || hasCasingSensitiveShape(token))
     .map(({ token, index }) => {
       const { lead, trail } = splitTokenAffixes(token);
       const allowed = [token];
