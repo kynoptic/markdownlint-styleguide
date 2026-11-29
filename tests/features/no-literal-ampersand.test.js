@@ -417,6 +417,42 @@ function test() {
       expect(errors[0].fixInfo).toMatchObject({ editColumn: 21, insertText: 'and' });
     });
 
+    describe('a quotation spanning three or more lines', () => {
+      test('should withhold fixInfo when a line starts inside a quotation opened earlier', () => {
+        const errors = runRuleWithContent('He said "foo\nbar & baz\nqux" end.');
+
+        expect(errors.map((e) => [e.lineNumber, e.fixInfo])).toEqual([[2, undefined]]);
+      });
+
+      test('should withhold fixInfo on every middle line of a four-line quotation', () => {
+        const errors = runRuleWithContent('He said "foo\nbar & baz\nmore & less\nqux" end.');
+
+        expect(errors.map((e) => [e.lineNumber, e.fixInfo])).toEqual([
+          [2, undefined],
+          [3, undefined]
+        ]);
+      });
+
+      test('should keep fixInfo when the quotation closed on an earlier line', () => {
+        const errors = runRuleWithContent('He said "foo\nbar" end.\nCats & dogs.');
+
+        expect(errors.map((e) => e.lineNumber)).toEqual([3]);
+        expect(errors[0].fixInfo).toMatchObject({ editColumn: 6, insertText: 'and' });
+      });
+
+      // A stray unmatched quote must not reach past the end of its block.
+      test.each([
+        ['a blank line', 'He said "foo bar.\n\nCats & dogs.', 3],
+        ['fenced code', 'He said "foo bar.\n```\ncode\n```\nCats & dogs.', 5],
+        ['front matter', '---\ntitle: "x\n---\nCats & dogs.', 4]
+      ])('should keep fixInfo when %s ends the stray quote\'s block', (_boundary, markdown, line) => {
+        const errors = runRuleWithContent(markdown);
+
+        expect(errors.map((e) => e.lineNumber)).toEqual([line]);
+        expect(errors[0].fixInfo).toMatchObject({ editColumn: 6, insertText: 'and' });
+      });
+    });
+
     describe('telemetry', () => {
       afterEach(() => {
         initTelemetry({ enabled: false });

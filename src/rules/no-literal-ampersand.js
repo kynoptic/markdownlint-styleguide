@@ -263,6 +263,47 @@ function collectVerbatimSpans(line, context, lineIndex) {
 }
 
 /**
+ * Find the lines whose ampersand fixes must be withheld because the line may
+ * sit inside a quotation (#350).
+ *
+ * Quote pairing is per line, so a quotation wrapped across lines earns no
+ * exemption and its ampersands are still reported. Rewriting them would edit
+ * quoted text, so a line that opens a quote it does not close, or that starts
+ * inside a quote an earlier line left open, gets no fix. The open-quote state
+ * is carried line to line in document order, with quotes counted by the same
+ * census as the exemption, and resets at a blank line and inside fenced code
+ * or front matter, so a stray quote cannot reach past its own block.
+ *
+ * @param {string[]} lines - Document lines.
+ * @param {import('./shared-context.js').LineContext} context - Shared context map.
+ * @returns {Set<number>} Zero-based indexes of lines whose fixes are withheld.
+ */
+function collectFixWithheldLines(lines, context) {
+  /** @type {Set<number>} */
+  const withheld = new Set();
+  let quoteOpen = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const isBoundary = !line.trim() || context.isInFencedCode(i) || context.isInFrontmatter(i);
+    if (isBoundary) {
+      quoteOpen = false;
+    }
+    // A line with no quote cannot change the state, so skip deriving its spans.
+    const hasUnclosedQuote =
+      line.includes('"') && collectVerbatimSpans(line, context, i).hasUnclosedQuote;
+    if (quoteOpen || hasUnclosedQuote) {
+      withheld.add(i);
+    }
+    if (!isBoundary) {
+      quoteOpen = quoteOpen !== hasUnclosedQuote;
+    }
+  }
+
+  return withheld;
+}
+
+/**
  * Check whether an ampersand sits somewhere the rule must not report.
  *
  * Span membership is delegated to the one per-line derivation. Only the HTML
@@ -427,6 +468,7 @@ function noLiteralAmpersand(params, onError) {
 
   const lines = params.lines;
   const context = buildLineContext(lines);
+  const fixWithheldLines = collectFixWithheldLines(lines, context);
 
   for (let i = 0; i < lines.length; i++) {
     const lineNumber = i + 1;
@@ -449,18 +491,17 @@ function noLiteralAmpersand(params, onError) {
 
     // One derivation per line, read by both the ampersand decision and the
     // quote census inside it.
-    const { spans, hasUnclosedQuote } = collectVerbatimSpans(line, context, i);
+    const { spans } = collectVerbatimSpans(line, context, i);
 
     // Find all ampersands in the line
     for (let pos = 0; pos < line.length; pos++) {
       if (line[pos] === '&') {
         if (shouldFlagAmpersand(line, pos, skipInlineCode, exceptions, spans)) {
-          // Quotes pair per line, so an unclosed one may close on the next
-          // line and put this ampersand inside quoted text (#350). The
-          // warning stays; withhold the fix rather than rewrite a quotation,
-          // and never build it, so telemetry cannot log it as applied.
+          // The warning stays on a line that may sit inside a quotation
+          // (#350); withhold the fix rather than rewrite quoted text, and
+          // never build it, so telemetry cannot log it as applied.
           let safeFixInfo;
-          if (!hasUnclosedQuote) {
+          if (!fixWithheldLines.has(i)) {
             const basicFixInfo = {
               editColumn: pos + 1,
               deleteCount: 1,
