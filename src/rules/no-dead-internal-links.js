@@ -56,10 +56,9 @@ function headingToAnchor(heading) {
     // Replace each remaining space with its own hyphen rather than collapsing
     // runs, matching github-slugger's `.replace(/ /g, '-')`. A heading like
     // "Theft \u2014 host hardening" loses the em dash but keeps both spaces
-    // around it, so GitHub generates "theft--host-hardening".
-    .replace(/ /g, '-')
-    // Remove leading/trailing hyphens
-    .replace(/^-+|-+$/g, '');
+    // around it, so GitHub generates "theft--host-hardening". github-slugger
+    // has no edge-trimming step, so "— Alpha —" keeps both hyphens: "-alpha-".
+    .replace(/ /g, '-');
 }
 
 /**
@@ -74,6 +73,24 @@ function extractHeadings(content) {
   const headings = [];
   const lines = content.split('\n');
 
+  // Disambiguate repeated slugs the way github-slugger does: a repeat of
+  // "repeat" becomes "repeat-1", then "repeat-2", skipping any suffix another
+  // heading already produced. `occurrences` holds each base slug's last suffix.
+  /** @type {Map<string, number>} */
+  const occurrences = new Map();
+  /** @param {string} headingText */
+  const addHeading = (headingText) => {
+    const baseSlug = headingToAnchor(headingText);
+    let slug = baseSlug;
+    while (occurrences.has(slug)) {
+      const count = (occurrences.get(baseSlug) ?? 0) + 1;
+      occurrences.set(baseSlug, count);
+      slug = `${baseSlug}-${count}`;
+    }
+    occurrences.set(slug, 0);
+    headings.push(slug);
+  };
+
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
 
@@ -81,7 +98,7 @@ function extractHeadings(content) {
     const atxMatch = line.match(/^#{1,6}\s+(.+)/);
     if (atxMatch) {
       const headingText = atxMatch[1].trim();
-      headings.push(headingToAnchor(headingText));
+      addHeading(headingText);
       continue;
     }
 
@@ -93,13 +110,13 @@ function extractHeadings(content) {
 
       // Setext H1: underlined with = (at least 3 characters)
       if (currentLineText && /^=+$/.test(nextLine.trim()) && nextLine.trim().length >= 3) {
-        headings.push(headingToAnchor(currentLineText));
+        addHeading(currentLineText);
         continue;
       }
 
       // Setext H2: underlined with - (at least 3 characters)
       if (currentLineText && /^-+$/.test(nextLine.trim()) && nextLine.trim().length >= 3) {
-        headings.push(headingToAnchor(currentLineText));
+        addHeading(currentLineText);
         continue;
       }
     }
@@ -253,7 +270,8 @@ function getFileHeadings(filePath) {
  */
 function anchorExists(filePath, anchor) {
   const headings = getFileHeadings(filePath);
-  return headings ? headings.includes(anchor) : false;
+  // Slugs are lowercase; GitHub matches fragments case-insensitively.
+  return headings ? headings.includes(anchor.toLowerCase()) : false;
 }
 
 /**
@@ -442,7 +460,8 @@ function noDeadInternalLinks(params, onError) {
         if (checkAnchors) {
           const anchor = linkUrl.substring(1);
           if (anchor && currentFile) {
-            if (!currentFileHeadings.includes(anchor)) {
+            // Slugs are lowercase; GitHub matches fragments case-insensitively.
+            if (!currentFileHeadings.includes(anchor.toLowerCase())) {
               onError({
                 lineNumber,
                 detail: `Heading anchor "#${anchor}" not found in current file`,

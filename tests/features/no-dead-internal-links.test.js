@@ -250,7 +250,7 @@ This is [a link to non-existent section](#missing-section).
       
       const errors = runRuleWithContent(markdown, testFile);
       
-      // Should report 1 error: only the wrong case format
+      // Should report 1 error: case is ignored, but the "!" never appears in a slug
       expect(errors).toHaveLength(1);
       expect(errors[0].detail).toContain('Heading anchor "#Test-Heading-With-Special-Characters!" not found in current file');
     });
@@ -1050,6 +1050,107 @@ See [Theft](#theft-host-hardening-does-not-close-it) for details.
       expect(errors[0].detail).toContain(
         'Heading anchor "#theft-host-hardening-does-not-close-it" not found in current file'
       );
+    });
+  });
+
+  // Expected slugs below were checked against the published github-slugger 2.0.0.
+  describe('GitHub slug algorithm (#346, #347, #348)', () => {
+    const testFile = path.join(fixturesDir, 'test-file.md');
+
+    test('should accept a numbered suffix when a heading repeats (#346)', () => {
+      const markdown = `
+## Repeat
+
+## Repeat
+
+See [the second one](#repeat-1).
+`;
+
+      expect(runRuleWithContent(markdown, testFile)).toHaveLength(0);
+    });
+
+    test('should report a suffix beyond the last repeated heading (#346)', () => {
+      const markdown = `
+## Repeat
+
+## Repeat
+
+See [the first](#repeat), [the second](#repeat-1), and [a third](#repeat-2).
+`;
+
+      const errors = runRuleWithContent(markdown, testFile);
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0].detail).toContain('Heading anchor "#repeat-2" not found in current file');
+    });
+
+    test('should skip a suffix another heading already claimed (#346)', () => {
+      const markdown = `
+## Repeat
+
+## Repeat 1
+
+## Repeat
+
+See [one](#repeat), [two](#repeat-1), and [three](#repeat-2).
+`;
+
+      expect(runRuleWithContent(markdown, testFile)).toHaveLength(0);
+    });
+
+    test('should match a same-page fragment regardless of case (#347)', () => {
+      const markdown = `
+## Foo bar
+
+See [it](#Foo-bar).
+`;
+
+      expect(runRuleWithContent(markdown, testFile)).toHaveLength(0);
+    });
+
+    test('should match a cross-file fragment regardless of case (#347)', () => {
+      const markdown = `
+See [section one](existing-file.md#Section-One).
+`;
+
+      expect(runRuleWithContent(markdown, testFile)).toHaveLength(0);
+    });
+
+    test('should still report a mixed-case fragment with no matching heading (#347)', () => {
+      const markdown = `
+## Foo bar
+
+See [it](#Foo-baz) and [there](existing-file.md#Section-Nine).
+`;
+
+      const errors = runRuleWithContent(markdown, testFile);
+
+      expect(errors).toHaveLength(2);
+      expect(errors[0].detail).toContain('Heading anchor "#Foo-baz" not found in current file');
+      expect(errors[1].detail).toContain('Heading anchor "#Section-Nine" not found in "existing-file.md"');
+    });
+
+    test('should keep edge hyphens left by stripped punctuation (#348)', () => {
+      const markdown = `
+### — Alpha —
+
+See [Alpha](#-alpha-).
+`;
+
+      expect(runRuleWithContent(markdown, testFile)).toHaveLength(0);
+    });
+
+    test('should report the edge-trimmed form as a dead anchor (#348)', () => {
+      const markdown = `
+### — Alpha —
+
+See [Alpha](#alpha).
+`;
+
+      const errors = runRuleWithContent(markdown, testFile);
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0].detail).toContain('Heading anchor "#alpha" not found in current file');
     });
   });
 
