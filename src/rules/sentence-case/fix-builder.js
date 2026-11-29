@@ -65,7 +65,8 @@ function isCorruptingFix(originalText, fixedText, specialCasedTerms) {
  * @param {string} text - The text to convert
  * @param {Object} specialCasedTerms - Map of lowercase terms to their proper casing
  * @param {Object} [ambiguousTerms={}] - Map of terms that should preserve their original casing
- * @returns {string | null} The fixed text, or null if no change is needed
+ * @returns {string | null} The fixed text, or null if no change is needed or no
+ *   placeholder-safe fix can be built
  */
 export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}) {
   // Strip emoji prefix before processing, re-prepend after
@@ -75,7 +76,10 @@ export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}) {
 
   const preserved = [];
   // Preserve markup, code, links, versions, dates, bold, italic, and quoted text
-  const preservedSegmentsRegex = /`[^`]+`|\[[^\]]+\]\([^)]+\)|\[[^\]]+\]|\b(v?\d+\.\d+(?:\.\d+)?(?:-[a-zA-Z0-9.]+)?)\b|\b(\d{4}-\d{2}-\d{2})\b|(\*\*|__)(.*?)\3|(\*|_)(.*?)\5|"[^"]+"|(?<!\w)'[^']+'/g;
+  // An underscore delimiter counts as emphasis only outside a word, matching
+  // preserveSegments in shared-heuristics.js: `This_is_a_sentence` is one plain
+  // token, not a word wrapped around an italic `_is_` (#343).
+  const preservedSegmentsRegex = /`[^`]+`|\[[^\]]+\]\([^)]+\)|\[[^\]]+\]|\b(v?\d+\.\d+(?:\.\d+)?(?:-[a-zA-Z0-9.]+)?)\b|\b(\d{4}-\d{2}-\d{2})\b|\*\*.*?\*\*|(?<![\p{L}\p{N}_])__.*?__(?![\p{L}\p{N}_])|\*.*?\*|(?<![\p{L}\p{N}_])_.*?_(?![\p{L}\p{N}_])|"[^"]+"|(?<!\w)'[^']+'/gu;
 
   let processed = textToProcess.replace(preservedSegmentsRegex, (m) => {
     preserved.push(m);
@@ -193,8 +197,26 @@ export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}) {
     return w.toLowerCase();
   });
 
-  let fixed = fixedWords.join(' ');
-  fixed = fixed.replace(/__P_(\d+)__/g, (_, idx) => preserved[Number(idx)]);
+  // A placeholder inside a larger word ("foo*Bar*baz" becomes "foo__P_0__baz")
+  // is cased along with its host word, so the restore matches in any casing.
+  // Each restore is counted, and the fix is offered only after confirming every
+  // placeholder issued above was restored exactly once: a mangled placeholder
+  // the pattern cannot see, or a placeholder-shaped literal in the source that
+  // it wrongly matches, then yields no fix rather than a corrupted one (#343).
+  const restoreCounts = new Array(preserved.length).fill(0);
+  const fixed = fixedWords.join(' ').replace(/__P_(\d+)__/gi, (placeholder, idx) => {
+    const index = Number(idx);
+    if (index >= preserved.length) {
+      return placeholder;
+    }
+    restoreCounts[index]++;
+    return preserved[index];
+  });
+
+  const everyPlaceholderRestoredOnce = restoreCounts.every((count) => count === 1);
+  if (!everyPlaceholderRestoredOnce) {
+    return null;
+  }
 
   const fullFixed = emojiPrefix + fixed;
   return fullFixed === text ? null : fullFixed;

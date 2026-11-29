@@ -41,6 +41,16 @@ export function isAcronym(word) {
 }
 
 /**
+ * Bold and italic emphasis spans. An underscore delimiter counts only when it
+ * is not inside a word: CommonMark never treats an intraword underscore as
+ * emphasis, so `This_is_a_sentence` and `HTTP_Client_V2` are plain tokens, not
+ * a word wrapped around an italic `_is_` or `_Client_` (#343). Asterisk
+ * emphasis is valid intraword and keeps matching there.
+ */
+const BOLD_MARKUP_PATTERN = /\*\*.*?\*\*|(?<![\p{L}\p{N}_])__.*?__(?![\p{L}\p{N}_])/gu;
+const ITALIC_MARKUP_PATTERN = /\*.*?\*|(?<![\p{L}\p{N}_])_.*?_(?![\p{L}\p{N}_])/gu;
+
+/**
  * Preserves markup segments in text by replacing them with placeholders.
  * This allows rules to process text without being confused by:
  * - Code spans (`code`)
@@ -95,13 +105,13 @@ export function preserveSegments(text) {
   });
 
   // 5. Bold text (asterisks and underscores)
-  processed = processed.replace(/(\*\*|__)(.*?)\1/g, (m) => {
+  processed = processed.replace(BOLD_MARKUP_PATTERN, (m) => {
     segments.push(m);
     return PH + (segments.length - 1) + PE;
   });
 
   // 6. Italic text (asterisks and underscores)
-  processed = processed.replace(/(\*|_)(.*?)\1/g, (m) => {
+  processed = processed.replace(ITALIC_MARKUP_PATTERN, (m) => {
     segments.push(m);
     return PH + (segments.length - 1) + PE;
   });

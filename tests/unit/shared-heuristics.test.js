@@ -121,6 +121,29 @@ describe('Shared heuristics utilities', () => {
       expect(result.segments).toEqual([]);
     });
 
+    test.each([
+      'This_is_a_sentence',
+      'HTTP_Client_V2',
+      'EasyAntiCheat_EOS_Build',
+      'user_name_id',
+      'a__b__c'
+    ])('should_not_treat_intraword_underscores_as_emphasis_in_%s', (text) => {
+      const result = preserveSegments(text);
+      expect(result.processed).toBe(text);
+      expect(result.segments).toEqual([]);
+    });
+
+    test.each([
+      ['This is _italic_ text', 'This is __PRESERVED_0__ text', ['_italic_']],
+      ['This is __bold__ text', 'This is __PRESERVED_0__ text', ['__bold__']],
+      ['(_em_) here', '(__PRESERVED_0__) here', ['_em_']],
+      ['foo*bar*baz', 'foo__PRESERVED_0__baz', ['*bar*']]
+    ])('should_preserve_delimited_emphasis_in_%s', (text, processed, segments) => {
+      const result = preserveSegments(text);
+      expect(result.processed).toBe(processed);
+      expect(result.segments).toEqual(segments);
+    });
+
     test('should_handle_nested_markup_correctly', () => {
       const result = preserveSegments('This is **bold with `code` inside**');
       // The exact behavior depends on implementation, but it should not duplicate

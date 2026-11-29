@@ -11,17 +11,21 @@
  * the sentence-case transform, so the case-sensitive restore step misses it and
  * the placeholder reaches the document.
  *
- * The fix for the two damaging outputs is withholding, not repair: a candidate
- * fix that would alter an exempt identifier or that still carries an internal
+ * The fix for the two damaging outputs is withholding: a candidate fix that
+ * would alter an exempt identifier or that still carries an internal
  * placeholder is discarded, and the violation is reported without a fix. A falsy
  * `fixInfo` beside a reported violation is therefore the expected result here.
+ *
+ * #343 is also repaired: an intraword underscore is no longer treated as
+ * emphasis, placeholders are restored in any casing, and the fixer offers a fix
+ * only after confirming each placeholder it issued was restored exactly once.
  */
 
 import { describe, test, expect } from '@jest/globals';
 import { lint } from 'markdownlint/promise';
 import { applyFixes } from 'markdownlint';
 import sentenceRule from '../../src/rules/sentence-case-heading.js';
-import { buildBoldTextFix } from '../../src/rules/sentence-case/fix-builder.js';
+import { buildBoldTextFix, toSentenceCase } from '../../src/rules/sentence-case/fix-builder.js';
 
 /** Pattern matching the fix builder's internal placeholder in any casing. */
 const PLACEHOLDER_PATTERN = /__p_\d+__/i;
@@ -90,17 +94,18 @@ describe('issue #342 — SC001 must not report or rewrite a code identifier', ()
     expect(await autofix(input)).toBe(input);
   });
 
-  // A fix is offered only where the casing pass happens to leave the identifier
-  // alone — "max_retries" is already lowercase and carries no emphasis pair for
-  // the markup regex to split. Everywhere else the candidate fix would damage
-  // the identifier and is withheld, leaving the line untouched.
+  // A fix is offered only where the casing pass leaves the identifier alone —
+  // a lowercase snake_case token such as "max_retries" or "user_name_id" (whose
+  // intraword underscores are no longer split as emphasis, #343). Everywhere
+  // else the candidate fix would damage the identifier and is withheld, leaving
+  // the line untouched.
   test.each([
     ['## Configure HttpClient Support', '## Configure HttpClient Support'],
     ['## Configure max_retries Support', '## Configure max_retries support'],
-    ['## Configure user_name_id Support', '## Configure user_name_id Support'],
+    ['## Configure user_name_id Support', '## Configure user_name_id support'],
     ['## useEffect Setup', '## useEffect Setup'],
     ['- **useEffect Setup**', '- **useEffect Setup**'],
-    ['## Set user_name_id Value', '## Set user_name_id Value']
+    ['## Set user_name_id Value', '## Set user_name_id value']
   ])('GIVEN %s WHEN autofixed THEN the identifier survives verbatim', async (input, expected) => {
     expect(await autofix(input)).toBe(expected);
   });
@@ -138,15 +143,6 @@ describe('issue #343 — SC001 must not offer a fix carrying its own placeholder
     '- **This_is_a_sentence Thing**'
   ];
 
-  test('GIVEN a heading with internal underscores WHEN linted THEN the violation is reported without a corrupting fix', async () => {
-    const input = '## This_is_a_sentence';
-    const found = await violations(input);
-    expect(found).toHaveLength(1);
-    expect(found[0].errorDetail).toBe("Heading's first word should be capitalized.");
-    expect(found[0].fixInfo).toBeFalsy();
-    expect(await autofix(input)).toBe(input);
-  });
-
   test('GIVEN the placeholder corpus WHEN linted THEN every line reports a violation, so the assertions below have inputs', async () => {
     const counts = [];
     for (const input of placeholderInputs) {
@@ -162,6 +158,82 @@ describe('issue #343 — SC001 must not offer a fix carrying its own placeholder
       }
     }
     expect(await autofix(input)).not.toMatch(PLACEHOLDER_PATTERN);
+  });
+});
+
+describe('issue #343 — placeholders are restored, and an underscore inside a word is not emphasis', () => {
+  /** Either internal placeholder form, in any casing. */
+  const ANY_PLACEHOLDER = /__p(?:reserved)?_\d+__/i;
+
+  // The sentence-case transform lowercases a host word around a placeholder it
+  // sits inside. Each row needs a change, so a null result cannot pass vacuously.
+  test.each([
+    ['this_is_a_sentence', 'This_is_a_sentence'],
+    ['This_is_a_sentence Thing', 'This_is_a_sentence thing'],
+    ['A_b_c_d_e Thing', 'A_b_c_d_e thing'],
+    ['Use foo*Bar*baz Here', 'Use foo*Bar*baz here'],
+    ['(*em*) Thing', '(*em*) thing'],
+    ['This is _Emphasis_ Here', 'This is _Emphasis_ here']
+  ])('GIVEN %s WHEN sentence-cased THEN every placeholder is restored', (input, expected) => {
+    const fixed = toSentenceCase(input, {});
+    expect(fixed).not.toMatch(ANY_PLACEHOLDER);
+    expect(fixed).toBe(expected);
+  });
+
+  test('GIVEN ## This_is_a_sentence WHEN linted THEN it is clean, because its first word is capitalized', async () => {
+    expect(await violations('## This_is_a_sentence')).toEqual([]);
+    expect(await autofix('## This_is_a_sentence')).toBe('## This_is_a_sentence');
+  });
+
+  test.each([
+    ['## This_is_a_sentence Thing', 'Word "Thing" in heading should be lowercase.', 'This_is_a_sentence thing'],
+    ['- **This_is_a_sentence Thing**', 'Word "Thing" in bold text should be lowercase.', 'This_is_a_sentence thing'],
+    ['## Use foo*Bar*baz Here', 'Word "Here" in heading should be lowercase.', 'Use foo*Bar*baz here']
+  ])('GIVEN %s WHEN linted THEN the fix is offered with every placeholder restored', async (input, detail, insertText) => {
+    const found = await violations(input);
+    expect(found).toHaveLength(1);
+    expect(found[0].errorDetail).toBe(detail);
+    expect(found[0].fixInfo.insertText).not.toMatch(ANY_PLACEHOLDER);
+    expect(found[0].fixInfo.insertText).toBe(insertText);
+  });
+
+  // Genuine underscore emphasis is still preserved as markup: its casing is
+  // left alone while the words around it are fixed.
+  test.each([
+    ['## This is _emphasis_ here', '## This is _emphasis_ here'],
+    ['## This is _Emphasis_ Here', '## This is _Emphasis_ here'],
+    ['## _Emphasis_ Leads Here', '## _Emphasis_ leads here'],
+    ['## Read _The Guide_ Now', '## Read _The Guide_ now']
+  ])('GIVEN genuine italic markup %s WHEN autofixed THEN the emphasis survives verbatim', async (input, expected) => {
+    expect(await autofix(input)).toBe(expected);
+  });
+
+  test('GIVEN genuine italic markup in a sentence-case heading WHEN linted THEN no violation is reported', async () => {
+    expect(await violations('## This is _emphasis_ here')).toEqual([]);
+  });
+
+  // The false-positive half: the middle segment of an identifier no longer turns
+  // into a placeholder before the identifier check sees the token.
+  test.each(['## HTTP_Client_V2', '## EasyAntiCheat_EOS_Build'])(
+    'GIVEN the identifier heading %s WHEN linted THEN it is clean and untouched', async (input) => {
+      expect(await violations(input)).toEqual([]);
+      expect(await autofix(input)).toBe(input);
+    });
+
+  // A placeholder-shaped literal in the source would be matched by the restore
+  // step alongside the real placeholder, writing a preserved segment where the
+  // literal stood. The fixer offers a fix only after confirming each placeholder
+  // it issued was restored exactly once, so this withholds instead.
+  test('GIVEN a placeholder-shaped literal beside real markup WHEN sentence-cased THEN no fix is produced', () => {
+    expect(toSentenceCase('Use x__p_0__y and *em* Here', {})).toBeNull();
+  });
+
+  test('GIVEN a placeholder-shaped literal beside real markup WHEN autofixed THEN the line is left untouched', async () => {
+    const input = '## Use x__p_0__y and *em* Here';
+    const found = await violations(input);
+    expect(found).toHaveLength(1);
+    expect(found[0].fixInfo).toBeFalsy();
+    expect(await autofix(input)).toBe(input);
   });
 });
 
@@ -311,23 +383,14 @@ describe('the limits this change does not reach', () => {
       expect(await autofix(input)).toBe(expected);
     });
 
-  // The false-positive half of #343, with the mechanism the issue misattributes.
-  // #343 blames its emphasis-preservation pass. When this file was written the
-  // real barrier was the pattern set, whose snake_case branch is
-  // /^_?[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/ — an underscore is allowed only in an
-  // all-lowercase token, so any capital beside an underscore matched none of the
-  // three patterns. Dropping the emphasis pass left these rows green, which is
-  // how the misattribution was caught.
-  //
-  // #340 has since added a fourth check for uppercase-leading underscore
-  // identifiers, so these tokens are now recognized and protected. They are
-  // still reported, because the first-word capitalization check runs
-  // independently of the identifier exemption, but what withholds their fix has
-  // changed: it is now the guard's protection half, not its internal-marker
-  // half. Measured by disabling the marker check — all three rows stay withheld.
+  // `## HTTP_Client_V2` and `## EasyAntiCheat_EOS_Build` used to sit here,
+  // reported because the emphasis pass turned their middle segment into a
+  // placeholder before the identifier check (#340) saw the raw token. With
+  // intraword underscores no longer treated as emphasis (#343) both are clean;
+  // that is pinned in the #343 block above. This row remains reported because
+  // "Now" is a genuine violation, and its fix is withheld by the guard's
+  // protection half.
   test.each([
-    ['## HTTP_Client_V2', "Heading's first word should be capitalized."],
-    ['## EasyAntiCheat_EOS_Build', "Heading's first word should be capitalized."],
     ['## Configure HTTP_CLIENT Now', 'Word "Now" in heading should be lowercase.']
   ])('GIVEN %s WHEN linted THEN it is still reported, with the fix withheld by the guard',
     async (input, detail) => {
@@ -356,10 +419,11 @@ describe('the limits this change does not reach', () => {
     expect(await autofix('## HTTP_CLIENT')).toBe('## HTTP_CLIENT');
   });
 
-  test('GIVEN a heading whose identifier the emphasis pass mangles WHEN linted THEN the message still quotes the mangled token', async () => {
-    const found = await violations('## \u{1F680} user_name_id setup');
-    expect(found).toHaveLength(1);
-    expect(found[0].errorDetail).toBe('First word "user__PRESERVED_0__id" should be "User__preserved_0__id".');
+  // A limit this file used to record that #343 has lifted: the emphasis pass
+  // split `user_name_id` into `user__PRESERVED_0__id`, so the identifier check
+  // missed it and the message quoted the placeholder. It is now clean outright.
+  test('GIVEN a snake_case identifier after a leading emoji WHEN linted THEN it is clean and left untouched', async () => {
+    expect(await violations('## \u{1F680} user_name_id setup')).toEqual([]);
     expect(await autofix('## \u{1F680} user_name_id setup')).toBe('## \u{1F680} user_name_id setup');
   });
 });
