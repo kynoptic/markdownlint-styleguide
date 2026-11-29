@@ -97,7 +97,10 @@ function extractHeadings(content) {
     // Match ATX headings (# Heading)
     const atxMatch = line.match(/^#{1,6}\s+(.+)/);
     if (atxMatch) {
-      const headingText = atxMatch[1].trim();
+      // Drop the optional closing sequence ("## Foo ##"): CommonMark treats a
+      // run of "#" that follows a space or tab, or forms the whole content, as
+      // syntax rather than heading text.
+      const headingText = atxMatch[1].replace(/(^|[ \t])#+[ \t]*$/, '').trim();
       addHeading(headingText);
       continue;
     }

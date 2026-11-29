@@ -1152,6 +1152,29 @@ See [Alpha](#alpha).
       expect(errors).toHaveLength(1);
       expect(errors[0].detail).toContain('Heading anchor "#alpha" not found in current file');
     });
+
+    test('should drop the closing sequence when an ATX heading is closed', () => {
+      const markdown = `
+## Foo ##
+
+See [Foo](#foo).
+`;
+
+      expect(runRuleWithContent(markdown, testFile)).toHaveLength(0);
+    });
+
+    test('should report the trailing-hyphen form when an ATX heading is closed', () => {
+      const markdown = `
+## Foo ##
+
+See [Foo](#foo-).
+`;
+
+      const errors = runRuleWithContent(markdown, testFile);
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0].detail).toContain('Heading anchor "#foo-" not found in current file');
+    });
   });
 
   describe('code-block blindness', () => {
