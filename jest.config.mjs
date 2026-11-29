@@ -20,7 +20,9 @@ export default {
     '/.tmp/',
     '/.test-dist/',
     '/.markdownlint-rules/',
-    '/.claude/worktrees/',
+    // Anchored to <rootDir> so it skips worktrees nested in the checkout under
+    // test, not the worktree Jest itself is running from.
+    '<rootDir>/.claude/worktrees/',
     // Wall-clock benchmarks run only via the isolated single-worker config
     // (npm run test:performance / jest.config.performance.mjs). In this default
     // parallel suite they share the CPU with every other worker, which inflates
