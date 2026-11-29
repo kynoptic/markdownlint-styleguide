@@ -8,7 +8,6 @@ These anchors refer to headings that do not exist in this file:
 
 - Link to [non-existent heading](#this-heading-does-not-exist) <!-- ❌ -->
 - Link to [another missing heading](#missing-section) <!-- ❌ -->
-- Link to [wrong case heading](#Invalid-Headings-In-Current-File) <!-- ❌ -->
 
 ## Invalid file links
 

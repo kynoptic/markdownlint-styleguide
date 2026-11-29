@@ -1069,7 +1069,7 @@ See [the second one](#repeat-1).
       expect(runRuleWithContent(markdown, testFile)).toHaveLength(0);
     });
 
-    test('should report a suffix beyond the last repeated heading (#346)', () => {
+    test('should report a suffix when it exceeds the repeat count (#346)', () => {
       const markdown = `
 ## Repeat
 
@@ -1084,7 +1084,7 @@ See [the first](#repeat), [the second](#repeat-1), and [a third](#repeat-2).
       expect(errors[0].detail).toContain('Heading anchor "#repeat-2" not found in current file');
     });
 
-    test('should skip a suffix another heading already claimed (#346)', () => {
+    test('should skip a suffix when another heading already claimed it (#346)', () => {
       const markdown = `
 ## Repeat
 
@@ -1098,7 +1098,7 @@ See [one](#repeat), [two](#repeat-1), and [three](#repeat-2).
       expect(runRuleWithContent(markdown, testFile)).toHaveLength(0);
     });
 
-    test('should match a same-page fragment regardless of case (#347)', () => {
+    test('should match a same-page fragment when its case differs (#347)', () => {
       const markdown = `
 ## Foo bar
 
@@ -1108,7 +1108,7 @@ See [it](#Foo-bar).
       expect(runRuleWithContent(markdown, testFile)).toHaveLength(0);
     });
 
-    test('should match a cross-file fragment regardless of case (#347)', () => {
+    test('should match a cross-file fragment when its case differs (#347)', () => {
       const markdown = `
 See [section one](existing-file.md#Section-One).
 `;
@@ -1116,7 +1116,7 @@ See [section one](existing-file.md#Section-One).
       expect(runRuleWithContent(markdown, testFile)).toHaveLength(0);
     });
 
-    test('should still report a mixed-case fragment with no matching heading (#347)', () => {
+    test('should report a mixed-case fragment when no heading matches (#347)', () => {
       const markdown = `
 ## Foo bar
 
@@ -1130,7 +1130,7 @@ See [it](#Foo-baz) and [there](existing-file.md#Section-Nine).
       expect(errors[1].detail).toContain('Heading anchor "#Section-Nine" not found in "existing-file.md"');
     });
 
-    test('should keep edge hyphens left by stripped punctuation (#348)', () => {
+    test('should keep edge hyphens when edge punctuation is stripped (#348)', () => {
       const markdown = `
 ### — Alpha —
 
@@ -1140,7 +1140,7 @@ See [Alpha](#-alpha-).
       expect(runRuleWithContent(markdown, testFile)).toHaveLength(0);
     });
 
-    test('should report the edge-trimmed form as a dead anchor (#348)', () => {
+    test('should report the edge-trimmed form when the slug keeps edge hyphens (#348)', () => {
       const markdown = `
 ### — Alpha —
 

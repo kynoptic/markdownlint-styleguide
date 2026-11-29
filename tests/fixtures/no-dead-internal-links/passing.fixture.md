@@ -10,6 +10,7 @@ These anchors refer to headings that exist in this file:
 - Link to [file links section](#valid-file-links) <!-- ✅ -->
 - Link to [directory links section](#valid-directory-links) <!-- ✅ -->
 - Link to [external links section](#external-links-ignored) <!-- ✅ -->
+- Link to [mixed-case anchor](#Valid-Headings-In-Current-File) <!-- ✅ -->
 
 ## Valid file links
 
