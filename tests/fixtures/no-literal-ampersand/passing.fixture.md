@@ -49,6 +49,9 @@ Visit https://example.com/search?q=cats&dogs for more info. <!-- ✅ -->
 <div class="red & blue">Content</div> <!-- ✅ -->
 <img src="image.jpg" alt="cats & dogs" /> <!-- ✅ -->
 
+### In double-quoted strings
+"This is a quote & it has an ampersand." <!-- ✅ -->
+
 ### Mathematical expressions in LaTeX
 $a \& b$ and $x \& y$ <!-- ✅ -->
 

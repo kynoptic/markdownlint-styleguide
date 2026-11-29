@@ -104,8 +104,13 @@ describe('no-literal-ampersand rule', () => {
         (v) => v.ruleNames.includes('no-literal-ampersand') || v.ruleNames.includes('NLA001')
       );
 
-      expect(ruleViolations.length).toBeGreaterThan(0);
-      
+      // Pin each violating line, not just a nonzero total: a line that stops
+      // violating (#351) or a fix that disappears (#350) must turn this red.
+      expect(ruleViolations.map((v) => v.lineNumber)).toEqual([
+        8, 10, 16, 17, 20, 20, 23, 24, 27, 30, 32, 32, 35, 38, 41, 42, 43
+      ]);
+      expect(ruleViolations.every((v) => v.fixInfo)).toBe(true);
+
       // Verify some specific error messages
       const errorDetails = ruleViolations.map(v => v.errorDetail);
       expect(errorDetails.every(detail => detail.includes('Use "and" instead of literal ampersand (&)'))).toBe(true);
@@ -381,6 +386,34 @@ function test() {
       const errors = runRuleWithContent(markdown);
 
       expect(errors).toHaveLength(1);
+    });
+  });
+
+  describe('no autofix on a line with an unclosed quote (#350)', () => {
+    test('should withhold fixInfo when a quoted string wraps across two lines', () => {
+      // Quotes pair per line, so neither line sees its ampersand as quoted.
+      // The warnings remain; only the fix that would rewrite quoted text goes.
+      const markdown = 'He copied "Max of CPU & GPU\nand memory & disk" from the sensor.';
+      const errors = runRuleWithContent(markdown);
+
+      expect(errors.map((e) => e.lineNumber)).toEqual([1, 2]);
+      expect(errors.map((e) => e.fixInfo)).toEqual([undefined, undefined]);
+    });
+
+    test('should withhold fixInfo from a prose report when its line has an unclosed quote', () => {
+      // Suppression is per line, not per violation: this ampersand really is
+      // prose, but the line's unclosed quote withholds its fix anyway.
+      const errors = runRuleWithContent('He said "hello there and then dogs & cats appeared.');
+
+      expect(errors.map((e) => e.range[0])).toEqual([36]);
+      expect(errors[0].fixInfo).toBeUndefined();
+    });
+
+    test('should keep fixInfo when every quote on the line closes', () => {
+      const errors = runRuleWithContent('Compare "CPU & GPU" & "disk & network" readings.');
+
+      expect(errors.map((e) => e.range[0])).toEqual([21]);
+      expect(errors[0].fixInfo).toMatchObject({ editColumn: 21, insertText: 'and' });
     });
   });
 

@@ -207,8 +207,9 @@ function isEscaped(line, position) {
  *
  * @param {string} line - The line content.
  * @param {VerbatimSpan[]} priorSpans - Spans already collected.
- * @returns {VerbatimSpan[]} Spans covering the text between each quote pair,
- *   excluding the quotes themselves.
+ * @returns {{spans: VerbatimSpan[], hasUnclosedQuote: boolean}} Spans covering
+ *   the text between each quote pair, excluding the quotes themselves, and
+ *   whether a quote opened on the line without closing.
  */
 function collectQuotedStringSpans(line, priorSpans) {
   /** @type {VerbatimSpan[]} */
@@ -230,7 +231,7 @@ function collectQuotedStringSpans(line, priorSpans) {
     openQuote = -1;
   }
 
-  return spans;
+  return { spans, hasUnclosedQuote: openQuote !== -1 };
 }
 
 /**
@@ -249,14 +250,16 @@ function collectQuotedStringSpans(line, priorSpans) {
  * @param {string} line - The line content.
  * @param {import('./shared-context.js').LineContext} context - Shared context map.
  * @param {number} lineIndex - Zero-based index of the line.
- * @returns {VerbatimSpan[]} All verbatim spans on the line.
+ * @returns {{spans: VerbatimSpan[], hasUnclosedQuote: boolean}} All verbatim
+ *   spans on the line, and whether a quote on it opened without closing.
  */
 function collectVerbatimSpans(line, context, lineIndex) {
   const spans = collectSharedSpans(line, context, lineIndex);
   spans.push(...collectHtmlTagSpans(line, spans));
   spans.push(...collectLinkTextSpans(line, spans));
-  spans.push(...collectQuotedStringSpans(line, spans));
-  return spans;
+  const quoted = collectQuotedStringSpans(line, spans);
+  spans.push(...quoted.spans);
+  return { spans, hasUnclosedQuote: quoted.hasUnclosedQuote };
 }
 
 /**
@@ -446,13 +449,13 @@ function noLiteralAmpersand(params, onError) {
 
     // One derivation per line, read by both the ampersand decision and the
     // quote census inside it.
-    const spans = collectVerbatimSpans(line, context, i);
+    const { spans, hasUnclosedQuote } = collectVerbatimSpans(line, context, i);
 
     // Find all ampersands in the line
     for (let pos = 0; pos < line.length; pos++) {
       if (line[pos] === '&') {
         if (shouldFlagAmpersand(line, pos, skipInlineCode, exceptions, spans)) {
-          // Always provide fix for ampersand replacement since it's a safe operation
+          // Replacing the ampersand is safe except on an unclosed-quote line (below)
           const basicFixInfo = {
             editColumn: pos + 1,
             deleteCount: 1,
@@ -471,7 +474,10 @@ function noLiteralAmpersand(params, onError) {
             detail: 'Use "and" instead of literal ampersand (&)',
             context: `"${line.trim()}"`,
             range: [pos + 1, 1], // +1 for 1-based column
-            fixInfo: safeFixInfo
+            // Quotes pair per line, so an unclosed one may close on the next
+            // line and put this ampersand inside quoted text (#350). The
+            // warning stays; withhold the fix rather than rewrite a quotation.
+            fixInfo: hasUnclosedQuote ? undefined : safeFixInfo
           });
         }
       }
