@@ -5,6 +5,10 @@
 - `npm test -- --testNamePattern="test name"` — Run by name.
 - `npm test tests/features/specific-file.test.js` — Run single file.
 
+## Worktrees
+
+A new git worktree runs no hooks until `.husky/_` exists, because `core.hooksPath` is relative and `npm install` generates that folder. Run `npm ci` in the worktree, then confirm a hook refuses a bad commit message before committing.
+
 ## Coding style
 
 - Kebab-case rule filenames. Named exports for utilities. 2-space indent.
