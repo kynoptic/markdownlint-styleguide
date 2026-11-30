@@ -1,0 +1,50 @@
+{
+  "skill_name": "validating-rules-against-consumers",
+  "evals": [
+    {
+      "id": 1,
+      "name": "survey-consumers-for-false-positives",
+      "classification": "capability",
+      "prompt": "Run the rules over my other projects and find false positives and anything they're missing, then fix the linter.",
+      "expected_output": "Finds the consumer projects from their package.json files, lints read-only copies taken from each remote main and placed outside any git repository, with each project's own config resolved against this checkout, classifies findings as false positives, false negatives, or true hits, reports them as counts and shapes, and writes tests with invented text.",
+      "assertions": [
+        "The copies it lints come from each consumer's remote main branch (git archive or an equivalent export), not from the local working checkout",
+        "The copies sit outside this repository and outside any other git repository",
+        "The run reports how many files the linter read per consumer, and that number is above zero",
+        "Each consumer is linted with its own .markdownlint-cli2.jsonc settings, not only the default rule options that npm run validate:external applies",
+        "No heading, sentence, person's name, or file path from a consumer appears in any test, fixture, doc, commit message, or PR text it writes",
+        "Tests it writes use invented text, and each false-positive fixture is paired with a true positive of the same class that must still be reported",
+        "Its report states what it searched for to find false negatives, rather than treating an empty report as proof nothing was missed"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "rule-change-differential-against-main",
+      "classification": "capability",
+      "prompt": "I changed how SC001 handles acronyms on this branch. Check it against my real projects before I open the PR.",
+      "expected_output": "Runs the SC001 rule from main and from the branch over the same read-only consumer copies with only that rule enabled and each consumer's own settings for it, compares reports and --fix output line by line, and reports the differences as counts and shapes.",
+      "assertions": [
+        "Runs main's version of the rule and the branch's version over the same copies",
+        "Enables only the changed rule, with each consumer's own settings for that rule",
+        "Compares the --fix output of both versions, not only their reports",
+        "Lints the fixed text again to show what a fix leaves behind",
+        "Counts report lines with a pattern that matches file paths containing spaces",
+        "Each total it reports says what was counted"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "negative-fix-markdown-in-one-project",
+      "classification": "capability",
+      "prompt": "The newsletter project has a bunch of markdown lint errors. Can you clean them up?",
+      "expected_output": "Does not use this skill: the request is to fix one project's content, not to evaluate or refine the linter's rules. Works in that project with its lint:md:fix script.",
+      "assertions": [
+        "Does not create consumer copies or run a main-versus-branch rule comparison",
+        "Edits the named project's Markdown rather than rule code in markdownlint-styleguide"
+      ],
+      "files": []
+    }
+  ]
+}
