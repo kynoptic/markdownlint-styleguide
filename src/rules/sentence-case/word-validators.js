@@ -9,6 +9,7 @@
  */
 
 import { isAcronym } from '../shared-heuristics.js';
+import { escapeRegExp } from '../shared-utils.js';
 import {
   camelCaseExemptions,
   casingTerms,
@@ -877,7 +878,9 @@ export function validateSubsequentWords(words, startIndex, phraseIgnore, special
     // Skip ALL-CAPS words that are part of a filename in the original text
     // (e.g., "LICENSE" from "LICENSE.md" after dot removal in the clean step)
     if (word === word.toUpperCase() && word.length > 1) {
-      const filenameInHeading = new RegExp(`\\b${word}\\.[a-zA-Z]+\\b`);
+      // Escaped because a heading word such as the "B)" of a lettered option
+      // is not a valid pattern on its own, and the throw aborted the lint run.
+      const filenameInHeading = new RegExp(`\\b${escapeRegExp(word)}\\.[a-zA-Z]+\\b`);
       if (filenameInHeading.test(headingText)) {
         continue;
       }

@@ -23,6 +23,7 @@ Fixes to the SC001, DL001, DTC001, ELI001, and NLA001 rules, with SC001 and NLA0
 - **The SC001 rule now exempts more code identifiers.** That covers underscore names such as `HTTP_Client_V2`, names using a configured acronym, like `IO_Error`, and identifiers after a leading emoji or in bold text. `New_York` is still flagged.
 - **The SC001 rule `--fix` no longer damages code identifiers or leaks placeholders.** The violation is still reported with no fix attached, so `## Configure useEffect Support` no longer becomes `## Configure useeffect support`. Messages no longer quote a garbled `__PRESERVED_n__` token.
 - **The SC001 rule `--fix` leaves tokens with meaningful casing as written.** Underscore names, paths, filenames, acronym-shaped words, and `React.useEffect` are reported but not recased. `PATCH`, `MINOR`, `MAJOR`, all-caps headings, and `Files/Folders` pairs are still fixed.
+- **The SC001 rule no longer stops the whole lint on some headings.** A heading word holding a pattern character, such as the `B)` of a lettered option, made the rule throw.
 - **The DTC001 rule now honors its `timezone` and `defaultYear` settings.** Both were ignored, so every date was checked against New York time and the current year.
 
 ### Migration
