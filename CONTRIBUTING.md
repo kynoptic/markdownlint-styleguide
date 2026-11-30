@@ -71,7 +71,7 @@ For more details, see the [architecture](./docs/architecture.md) and [testing gu
     npx markdownlint-cli2 "**/*.md"
     ```
 
-5. **Commit your changes:** Follow the [Conventional Commits specification](https://www.conventionalcommits.org/en/v1.0.0/).
+5. **Commit your changes:** Follow the [Conventional Commits specification](https://www.conventionalcommits.org/en/v1.0.0/). The commit-msg hook enforces a `<type>: <description>` subject of at most 50 characters, using `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`, `perf`, `ci`, `build`, or `revert`, then a blank line, then body lines that are bullets starting with a hyphen and a space, or Git trailers, of at most 100 characters each, with no blank line between two bullets. The hook runs only locally; no CI job checks commit messages.
 
 6. **Push to your branch:**
 

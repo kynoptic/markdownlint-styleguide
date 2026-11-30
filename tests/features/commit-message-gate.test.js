@@ -168,6 +168,32 @@ describe('the body grammar check', () => {
   });
 });
 
+describe('the bullet spacing check', () => {
+  // `git commit -m subject -m "- one" -m "- two"` joins its paragraphs with a
+  // blank line, so each bullet passes the grammar check on its own while the
+  // list arrives spaced apart. Only a blank run between two bullets is wrong.
+  const withBody = (body) => `feat: add a thing\n\n${body}`;
+
+  test.each([
+    ['one blank line between two bullets', '- Add the helper\n\n- Wire it in'],
+    ['several blank lines between two bullets', '- Add the helper\n\n\n- Wire it in'],
+    ['a blank line before the third bullet only', '- Add the helper\n- Wire it in\n\n- Drop the old path']
+  ])('GIVEN %s WHEN gated THEN it is rejected by name', (_label, body) => {
+    const result = gate(withBody(body));
+    expect(result.accepted).toBe(false);
+    expect(result.output).toContain('Blank line between body bullets');
+  });
+
+  test.each([
+    ['consecutive bullets', '- Add the helper\n- Wire it in'],
+    ['a blank line between bullets and a trailer block', '- Add the helper\n- Wire it in\n\nSigned-off-by: A Name <a@example.com>'],
+    ['a blank line between a bullet and a cherry-pick provenance line', '- Add the helper\n\n(cherry picked from commit 8bb35ae)'],
+    ['blank lines after the last bullet', '- Add the helper\n- Wire it in\n\n\n']
+  ])('GIVEN %s WHEN gated THEN it is accepted', (_label, body) => {
+    expect(gate(withBody(body)).accepted).toBe(true);
+  });
+});
+
 describe('the subject length check runs alongside the format check', () => {
   test('GIVEN a subject that is both malformed and too long WHEN gated THEN both problems are reported', () => {
     const result = gate('banana: a subject long enough to break the fifty character cap');

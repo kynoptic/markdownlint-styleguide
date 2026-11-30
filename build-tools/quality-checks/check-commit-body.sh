@@ -6,6 +6,7 @@
 #   - Body lines (if present) start with "- ", or are Git trailers
 #     ("Closes: #12", "Signed-off-by: A Name <a@example.com>") or bare issue
 #     references such as "Closes #12"
+#   - Body bullets sit on consecutive lines, with no blank line between two
 #   - Body lines do not exceed 100 characters
 #   - BREAKING CHANGE: footer lines are permitted
 #
@@ -359,6 +360,8 @@ report_prose() {
 # terms rather than folded into the body.
 line_count=${#normalized[@]}
 line_index=0
+previous_shape=''
+blank_since_previous=0
 while [ "${line_index}" -lt "${line_count}" ]; do
     line="${normalized[${line_index}]}"
     line_index=$((line_index + 1))
@@ -390,10 +393,28 @@ while [ "${line_index}" -lt "${line_count}" ]; do
         continue
     fi
 
-    [ -z "${line}" ] && continue
+    # A blank run is judged by its two neighbours once the second one is known.
+    # Before the first body line it has no neighbour above, and at the end of
+    # the message none below, so neither is recorded as an error.
+    if [ -z "${line}" ]; then
+        if [ -n "${previous_shape}" ]; then
+            blank_since_previous=1
+        fi
+        continue
+    fi
 
+    shape='other'
     if [[ "${line}" =~ ${bullet_re} ]]; then
-        :
+        shape='bullet'
+        # `git commit -m subject -m "- one" -m "- two"` joins its paragraphs
+        # with a blank line, so each bullet passes the shape check alone while
+        # the list arrives spaced apart. Only bullet-to-bullet is wrong: Git
+        # itself wants a blank line ahead of a trailer block.
+        if [ "${previous_shape}" = 'bullet' ] && [ "${blank_since_previous}" -eq 1 ]; then
+            echo "Blank line between body bullets: put list items on consecutive lines"
+            echo "  Offending line: ${line}"
+            errors=$((errors + 1))
+        fi
     elif [[ "${line}" =~ ${breaking_change_shape_re} ]]; then
         [[ "${line}" =~ ${breaking_change_grammar_re} ]] || report_malformed_trailer "${line}"
     elif [[ "${line}" =~ ${trailer_shape_re} ]]; then
@@ -405,6 +426,8 @@ while [ "${line_index}" -lt "${line_count}" ]; do
     else
         report_prose "${line}"
     fi
+    previous_shape="${shape}"
+    blank_since_previous=0
 
     # Line length
     char_len "${line}"

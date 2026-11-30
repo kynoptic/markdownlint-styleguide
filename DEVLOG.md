@@ -6,6 +6,7 @@ Engineering record — refactors, internal tooling, build changes, ADRs, depende
 
 Single-derivation rewrites behind the rule fixes, a withholding SC001 fix guard, stricter commit and PR gates, test tooling fixes, and dev dependency updates.
 
+- **`check-commit-body.sh` rejects a blank line between two body bullets.** `git commit -m` joins each `-m` with a blank line, so a list passed as separate flags passed every bullet check while arriving spaced apart.
 - **Wrote the reasoning from the pre-relaunch pull requests into the docs.** A sampled audit found about half the archived decisions missing from the docs; each added claim was checked by running the rules on invented examples.
 - **ADR-007: Withhold uncertain autofixes instead of repairing them** — see `docs/adr/adr-007-withhold-uncertain-autofixes.md`
 - **ADR-008: One derivation per decision** — see `docs/adr/adr-008-one-derivation-per-decision.md`
