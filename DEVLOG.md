@@ -4,6 +4,12 @@ Engineering record — refactors, internal tooling, build changes, ADRs, depende
 
 ## [Unreleased]
 
+## [4.1.4] - 2026-11-30
+
+A project skill for measuring the rules on consumer repositories.
+
+- **A project skill validates rules against consumer repositories.** It lints read-only copies with each consumer's own settings, searches for misses, and records the traps that make an empty run read as clean.
+
 ## [4.1.3] - 2026-11-30
 
 Single-derivation rewrites behind the rule fixes, a withholding SC001 fix guard, stricter commit and PR gates, test tooling fixes, and dev dependency updates.
@@ -431,6 +437,7 @@ Documentation structure established.
 - **Organized the documentation with the Diátaxis framework.**
 
 [unreleased]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.1.2...HEAD
+[4.1.4]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.1.3...v4.1.4
 [4.1.3]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.1.2...v4.1.3
 [4.1.2]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.1.1...v4.1.2
 [4.1.1]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.1.0...v4.1.1

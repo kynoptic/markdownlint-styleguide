@@ -4,6 +4,10 @@ User-facing changes — new capabilities, behavior changes, fixes that affected 
 
 ## [Unreleased]
 
+## [4.1.4] - 2026-11-30
+
+Fewer false positives in all five custom rules on real documents.
+
 ### Fixed
 
 - **The SC001 rule no longer capitalizes ordinary words that match brands.** Words like "render", "rest", and "may" stay lowercase, and headings that open with an ID such as `TICKET-123:` or an outline label such as `B.` pass.
@@ -590,6 +594,7 @@ Initial release of `markdownlint-custom-rules`.
 - **Added the `sentence-case-headings-bold` and `backtick-code-elements` rules.**
 
 [unreleased]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.1.2...HEAD
+[4.1.4]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.1.3...v4.1.4
 [4.1.3]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.1.2...v4.1.3
 [4.1.2]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.1.1...v4.1.2
 [4.1.1]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.1.0...v4.1.1
