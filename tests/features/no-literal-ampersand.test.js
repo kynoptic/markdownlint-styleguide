@@ -456,6 +456,14 @@ function test() {
         expect(await lintFixes(markdown)).toEqual([[3, false]]);
       });
 
+      test('should withhold fixInfo inside a quotation in a multiline setext heading', async () => {
+        expect(await lintFixes('He said "foo\nbar & baz\nqux"\n===')).toEqual([[2, false]]);
+      });
+
+      test('should keep fixInfo in a paragraph after a one-line setext heading', async () => {
+        expect(await lintFixes('A 12" display\n===\nDogs & cats.')).toEqual([[3, true]]);
+      });
+
       test('should skip the quote pre-pass when the document has no ampersand', () => {
         let tokensRead = false;
         const params = {
@@ -480,6 +488,7 @@ function test() {
       test.each([
         ['a blank line', 'He said "foo bar.\n\nCats & dogs.', 3],
         ['fenced code', 'He said "foo bar.\n```\ncode\n```\nCats & dogs.', 5],
+        // Pins markdownlint's front-matter stripping, not the rule: lint never passes these lines.
         ['front matter', '---\ntitle: "x\n---\nCats & dogs.', 4],
         ['a heading', '# A 12" display\nDogs & cats.', 2],
         ['a list item', '- Use a 5" ruler\n- Dogs & cats are pets', 2],

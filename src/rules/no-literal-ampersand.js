@@ -270,7 +270,9 @@ function collectVerbatimSpans(line, context, lineIndex) {
  * exemption and its ampersands are still reported. Rewriting them would edit
  * quoted text, so such a line gets no fix. Only a paragraph can continue a
  * quotation onto its next line, so the open-quote state is carried across the
- * lines of one paragraph token from markdownlint's parser and nowhere else.
+ * lines of one paragraph token from markdownlint's parser and nowhere else. A
+ * multiline setext heading's text is a paragraph micromark retyped as
+ * `setextHeadingText`, so it carries state the same way.
  * Quotes are counted by the same census as the exemption.
  *
  * @param {string[]} lines - Document lines.
@@ -284,7 +286,7 @@ function collectQuoteContinuationLines(lines, context, tokens) {
 
   /** @param {import('markdownlint').MicromarkToken} token - Token to search. */
   const visit = (token) => {
-    if (token.type !== 'paragraph') {
+    if (token.type !== 'paragraph' && token.type !== 'setextHeadingText') {
       token.children.forEach(visit);
       return;
     }
