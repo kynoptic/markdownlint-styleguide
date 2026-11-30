@@ -26,7 +26,10 @@ The `security` job in `.github/workflows/ci.yml` runs on every push and pull req
 
 ## Overrides and held versions
 
-The `overrides` block in `package.json` lifts vulnerable transitive dependencies to fixed versions when the package that pulls them in has not updated, so `osv-scanner.toml` needs no exceptions for them. The `glob@^10.0.0` entry raises only that range on purpose: Jest's coverage helper `test-exclude` calls glob 7 in a form later versions removed.
+The `overrides` block in `package.json` lifts vulnerable transitive dependencies to fixed versions when the package that pulls them in has not updated, so `osv-scanner.toml` needs no exceptions for them. Two entries need care:
+
+- `glob@^10.0.0` raises every copy of glob 10, Jest's included, to a patched major.
+- `babel-plugin-istanbul` gets `test-exclude` 7, outside the plugin's declared `^6` range. Version 6 calls `minimatch` and `glob` in forms the overridden versions removed, which crashed `jest --coverage`. The plugin uses only the `test-exclude` constructor and `shouldInstrument()`, which version 7 keeps.
 
 `markdownlint-cli2` stays on its 0.22 line. Later releases move to `markdown-it` 15 and `markdownlint` 0.42, which change the token stream every rule reads, so an upgrade needs a full pass over the rules and their tests rather than a version bump.
 

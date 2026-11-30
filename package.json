@@ -113,6 +113,9 @@
     "smol-toml": "^1.9.0",
     "@istanbuljs/load-nyc-config": {
       "js-yaml": "^3.15.1"
+    },
+    "babel-plugin-istanbul": {
+      "test-exclude": "^7.0.2"
     }
   }
 }

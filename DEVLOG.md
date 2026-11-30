@@ -6,6 +6,7 @@ Engineering record — refactors, internal tooling, build changes, ADRs, depende
 
 Single-derivation rewrites behind the rule fixes, a withholding SC001 fix guard, stricter commit and PR gates, test tooling fixes, and dev dependency updates.
 
+- **Moved `babel-plugin-istanbul` to `test-exclude` 7, restoring `jest --coverage`.** Version 6 called `minimatch` and glob 7 in forms the security overrides removed; the plugin uses only calls version 7 keeps, though outside its declared range.
 - **Removed the empty `.npmauditrc.json`.** npm reads no such file, so a waiver written there had no effect; `osv-scanner.toml` is the only exception file.
 - **`check-commit-body.sh` rejects a blank line between two body bullets.** `git commit -m` joins each `-m` with a blank line, so a list passed as separate flags passed every bullet check while arriving spaced apart.
 - **Wrote the reasoning from the pre-relaunch pull requests into the docs.** A sampled audit found about half the archived decisions missing from the docs; each added claim was checked by running the rules on invented examples.
@@ -20,7 +21,7 @@ Single-derivation rewrites behind the rule fixes, a withholding SC001 fix guard,
 - **Batched ESLint, globals, and lint-staged updates into one lockfile regeneration.** One regeneration replaced three conflicting merges, and the security overrides survived byte-identical.
 - **Most of the lockfile churn is upstream regeneration, not a chosen change.** The lint-staged update drops `listr2`, and ESLint's `file-entry-cache` bump moves `keyv` to version 5, which swaps `json-buffer` for `@keyv/serialize`.
 - **The osv-scanner in CI, not `npm run security`, gates dev dependencies.** `npm run security` runs `npm audit --omit=dev`, so it cannot see `devDependencies`; osv-scanner reads the whole `package-lock.json`.
-- **Cleared the dev-dependency advisories osv-scanner reported.** Direct bumps plus overrides, including a version-scoped `glob@^10.0.0` override for Jest's copies. Still open: the unscoped `minimatch` override breaks `test-exclude`, so `jest --coverage` throws.
+- **Cleared the dev-dependency advisories osv-scanner reported.** Direct bumps plus overrides, including a version-scoped `glob@^10.0.0` override for Jest's copies.
 - **Anchored the Jest worktree exclusion to `<rootDir>/.claude/worktrees/`.** The unanchored entry also matched the worktree Jest ran from, so `npm test` and the pre-push hook found no tests there and every worktree push failed.
 - **The PR checklist gate ignores checkboxes opening with an HTML comment.** Renovate's rebase box can never legitimately be checked and failed every dependency PR. Verified against Renovate only; Dependabot bodies carry no checkbox.
 - **The checklist gate passes only on an explicit numeric zero.** Previously "not greater than zero" reached the success message, so a broken comparison would have reported a pass.
