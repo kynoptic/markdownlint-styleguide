@@ -37,6 +37,7 @@ Two derivations of one decision disagree silently: each is locally correct, ever
   - The checker accepts a capitalized first word after a colon, as in `## Priority 1: Critical Fixes`, but the fixer lowercases it while fixing another word on the line.
   - The fix builder and the segment preserver keep separate emphasis patterns, which agree on underscores but are not shared.
 - Follow-ups: rebuild the SC001 fix so it consults the protection predicate token by token, keeps protected tokens verbatim, and sentence-cases the rest, leaving the guard as a net that never fires. `isIdentifierDefinitionLabel` still reads the built-in term table rather than the configured one; it gives the same answers today.
+- Update (2026-11-30): `toSentenceCase` and the guard now both read `isProtectedToken`, and the fix keeps the later words the checker accepts as written: possessives, the pronoun `I`, and, in headings, a capitalized word after the first colon, dash, or ampersand, counting one hidden in a code span or link as the first. `isIdentifierDefinitionLabel` reads the configured term table. Still separate: the two emphasis patterns, and the checker's acceptance of any short all-caps word, of words in parentheses, and of a word after a separator in the middle of a word (`Foo:Bar`), which the fix does not mirror.
 
 ## References
 

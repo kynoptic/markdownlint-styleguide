@@ -102,22 +102,25 @@ An underscore inside a word is part of the word, not emphasis, matching CommonMa
 
 ### Automatic fix
 
-The fix rewrites the whole line. It is withheld, and the violation is reported without a fix, when the rewrite would change the casing of a protected token anywhere on the line:
+The fix sentence-cases the line word by word and keeps every protected token as written, so `## Working with ACME Data` becomes `## Working with ACME data`. A protected token changes only to the casing an `acronyms` entry or the built-in dictionary sets for it. These tokens are protected:
 
 - A token with an underscore between letters, such as `MAX_RETRY_COUNT`.
 - A path: two or more slashes; a `./`, `../`, `~/`, or `/` prefix; or a lowercase segment followed by a capitalized one, such as `docs/Guide`.
 - A filename whose extension is one to ten letters or digits starting with a letter, such as `Report.tex`.
-- An acronym-shaped token in mixed-case text: two or more capitals in a row, capitals mixed with digits (`FY31`), or a capital after a lowercase letter. A proper noun written in capitals counts as acronym-shaped, so with `properNouns: ["NASA"]` the line `## Working with NASA Data` is reported without a fix; listing `NASA` in `acronyms` lets the fix proceed.
+- An acronym-shaped token in mixed-case text: two or more capitals in a row, capitals mixed with digits (`FY31`), or a capital after a lowercase letter.
 - A code identifier as described above.
 
-A heading or bold label written entirely in capitals is sentence-cased normally, so `## INSTALL THE TOOL` becomes `## Install the tool`. A single slash between two ordinary words (`Files/Folders`) is prose and is fixed. Punctuation around a word is kept, so `(SSO)` stays intact. A proper noun with deliberate inner capitals (`qBitTool`) is kept as written, and so is a miscased variant of it; the fix does not correct one to the other.
+The fix also leaves alone words the check accepts: a possessive (`VPN's`, `Morgan's`), the pronoun `I`, and, in a heading, a capitalized word right after the first colon, em dash, en dash, or ampersand, as in `## Priority 1: Critical fixes`. A separator inside a code span, link, emphasis, or quote counts as the first one, and a bold label gets no separator allowance, because the bold-label check has none. A guard checks every candidate and withholds any fix that would still change a protected token.
+
+A heading or bold label written entirely in capitals is sentence-cased normally, so `## INSTALL THE TOOL` becomes `## Install the tool`; an underscore name or path inside it is still kept. A single slash between two ordinary words (`Files/Folders`) is prose and is fixed. Punctuation around a word is kept, so `(SSO)` stays intact. A proper noun with deliberate inner capitals (`qBitTool`) is kept as written, and so is a miscased variant of it; the fix does not correct one to the other.
 
 Known limits:
 
-- One protected token withholds the fix for the whole line, including words that could have been fixed safely.
+- A word the check reports but the fix protects, such as an unconfigured `MAX_RETRIES`, stays reported after `--fix`.
 - A lone all-caps word in mixed text, as in `- **Common PATTERNS reference**`, is reported without a fix.
 - Acronyms inside an all-caps heading are lowercased: `## CONFIGURE HTTP/HTTPS ACCESS` becomes `## Configure http/https access`.
-- A possessive acronym is lowercased: `## The VPN's Settings` becomes `## The vpn's settings`.
+- Words inside parentheses are not checked, but a fix applied to the same line still lowercases them: `## Release Notes (Optional Step)` becomes `## Release notes (optional step)`.
+- A capitalized name not listed in `properNouns` is lowercased, as the check reports it: `## Meeting With Morgan` becomes `## Meeting with morgan`.
 
 ## `backtick-code-elements` (BCE001)
 

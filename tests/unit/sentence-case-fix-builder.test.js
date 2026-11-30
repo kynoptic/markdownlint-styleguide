@@ -145,7 +145,8 @@ describe("toSentenceCase", () => {
 
   test("test_should_preserve_single_quoted_text", () => {
     const result = toSentenceCase("When To Use 'Git' Vs GitHub", {});
-    expect(result).toBe("When to use 'Git' vs github");
+    // GitHub has an inner capital, so it is protected and kept as written.
+    expect(result).toBe("When to use 'Git' vs GitHub");
   });
 
   test("test_should_preserve_contractions_like_dont_and_wont", () => {

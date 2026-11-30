@@ -8,6 +8,9 @@ Single-derivation rewrites behind the rule fixes, a withholding SC001 fix guard,
 
 - **The commit-msg hook scans messages for registered private terms.** The pre-commit scan covered staged files only, so a private term could still reach history through a commit message.
 - **`AGENTS.md` forbids copying text from other repos and archives.** Consumer headings and personal notes reached tests and fixtures at least three times; findings are now recorded as their shape with invented examples.
+- **`toSentenceCase` keeps protected tokens verbatim via `isProtectedToken`.** Over nine consumer repos, 6,465 reports were unchanged and fixed lines rose from 4,155 to 5,601. Fix-changed words the checker accepts fell from 574 to 360.
+- **The SC001 fixer mirrors three checker allowances.** Possessives, the pronoun `I`, and a capitalized word after a heading's first colon, dash, or ampersand; the wider short-all-caps allowance is not mirrored, since it would keep a title-cased "A".
+- **`isIdentifierDefinitionLabel` reads the configured term table.** It was the last SC001 path still reading the built-in table; no tested output changed.
 - **Moved `babel-plugin-istanbul` to `test-exclude` 7, restoring `jest --coverage`.** Version 6 called `minimatch` and glob 7 in forms the security overrides removed; the plugin uses only calls version 7 keeps, though outside its declared range.
 - **Removed the empty `.npmauditrc.json`.** npm reads no such file, so a waiver written there had no effect; `osv-scanner.toml` is the only exception file.
 - **`check-commit-body.sh` rejects a blank line between two body bullets.** `git commit -m` joins each `-m` with a blank line, so a list passed as separate flags passed every bullet check while arriving spaced apart.

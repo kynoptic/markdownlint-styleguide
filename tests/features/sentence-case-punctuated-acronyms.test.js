@@ -33,7 +33,8 @@ describe('SC001 preserves acronyms/proper nouns in punctuation (#290)', () => {
     const fixed = await fixSC001('## Phase 2: The Structure (PARA)\n', {
       acronyms: ['PARA'],
     });
-    expect(fixed).toBe('## Phase 2: the structure (PARA)\n');
+    // "The" stays capitalized: the checker accepts a capitalized first word after a colon.
+    expect(fixed).toBe('## Phase 2: The structure (PARA)\n');
   });
 
   test('acronym embedded in a parenthetical phrase keeps casing', async () => {

@@ -67,9 +67,11 @@ const _specialCasedTermsCache = new Map();
  * identifier (issue #317). The em/en-dash form is unconditional and does not
  * pass through this gate.
  * @param {string} label The bold label text (before any inline colon).
+ * @param {Object} specialCasedTerms Config-merged term table, so configured
+ *   acronyms count toward the identifier test as they do on every other path.
  * @returns {boolean} True when the label is an identifier-style definition label.
  */
-function isIdentifierDefinitionLabel(label) {
+function isIdentifierDefinitionLabel(label, specialCasedTerms) {
   const token = label.trim();
   if (!token || /\s/.test(token)) {
     return false;
@@ -79,7 +81,7 @@ function isIdentifierDefinitionLabel(label) {
     return true;
   }
   // camelCase / PascalCase / snake_case code identifiers (e.g. HttpClient).
-  return isCodeIdentifier(token);
+  return isCodeIdentifier(token, specialCasedTerms);
 }
 
 /**
@@ -244,7 +246,7 @@ function basicSentenceCaseHeadingFunction(params, onError) {
   function reportForBoldText(detail, lineNumber, boldText, line, textForValidation, matchStart = 0) {
     // If ignoreAfterEmoji is enabled and text was truncated, only fix the part before emoji
     const fixTarget = (ignoreAfterEmoji && textForValidation) ? textForValidation : boldText;
-    const fixedText = toSentenceCase(fixTarget, specialCasedTerms, effectiveAmbiguousTerms);
+    const fixedText = toSentenceCase(fixTarget, specialCasedTerms, effectiveAmbiguousTerms, { isHeading: false });
 
     onError({
       lineNumber,
@@ -425,7 +427,7 @@ function basicSentenceCaseHeadingFunction(params, onError) {
       const textAfterBold = line.slice(matchEnd);
       const isDefinitionLabel =
         /^\s*(—|–)/.test(textAfterBold) ||
-        (/^\s*:/.test(textAfterBold) && isIdentifierDefinitionLabel(textToValidate));
+        (/^\s*:/.test(textAfterBold) && isIdentifierDefinitionLabel(textToValidate, specialCasedTerms));
 
       // Use the unified validation logic; pass the span offset so the autofix
       // targets this occurrence even if the same bold phrase repeats on the line.

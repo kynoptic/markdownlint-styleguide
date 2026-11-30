@@ -273,6 +273,22 @@ function hasCasingSensitiveShape(token, protectAcronymShapes) {
 }
 
 /**
+ * The one answer to "may a fix change this token's casing freely?", read by
+ * both the fix builder's word loop and the fix guard (exemptCodeTokens below),
+ * so the rewrite and its check cannot disagree about which tokens are off
+ * limits. A protected token is an exempt code identifier or has a
+ * casing-sensitive shape.
+ *
+ * @param {string} token A whitespace-delimited token from the source text.
+ * @param {Object} specialCasedTerms Map of lowercase terms to their proper casing.
+ * @param {boolean} protectAcronymShapes False when the whole span is all caps.
+ * @returns {boolean} True when the token may keep only its own or its configured casing.
+ */
+export function isProtectedToken(token, specialCasedTerms, protectAcronymShapes) {
+  return isExemptCodeToken(token, specialCasedTerms) || hasCasingSensitiveShape(token, protectAcronymShapes);
+}
+
+/**
  * Splits a token into the surrounding punctuation the fix builder's word loop
  * peels off and the core it keys the casing dictionary on.
  *
@@ -390,8 +406,7 @@ export function exemptCodeTokens(text, specialCasedTerms = {}, options = {}) {
 
   return tokens
     .map((token, index) => ({ token, index }))
-    .filter(({ token }) =>
-      isExemptCodeToken(token, specialCasedTerms) || hasCasingSensitiveShape(token, protectAcronymShapes))
+    .filter(({ token }) => isProtectedToken(token, specialCasedTerms, protectAcronymShapes))
     .map(({ token, index }) => {
       const { lead, trail } = splitTokenAffixes(token);
       const allowed = [token];

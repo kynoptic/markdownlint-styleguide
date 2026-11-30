@@ -14,8 +14,11 @@ Fixes to the SC001, DL001, DTC001, ELI001, and NLA001 rules, with SC001 and NLA0
 
 - **The NLA001 rule now reports an ampersand after an unclosed `[`.** An unclosed bracket is literal text in Markdown, so the rest of the line is prose.
 - **The ELI001 rule now reports empty items in nested and blockquoted lists.** Comment-only items and bare block openers such as `- >`, `- #`, or an empty code fence count as empty and get no automatic fix.
+- **The SC001 rule `--fix` now fixes lines that contain a protected word.** Code names, paths, filenames, and acronyms stay as written while the other words are sentence-cased, so `--fix` changes more lines than before.
 
 ### Fixed
+
+- **The SC001 rule `--fix` keeps words the check accepts.** Possessives such as `VPN's`, the pronoun `I`, and a capitalized word after a heading's colon or dash are no longer lowercased.
 
 - **The ELI001 rule no longer treats block or nested-list content as empty.** This covers `1. 1. Some text` and items holding a heading, blockquote, code block, HTML block, or table. `--fix`, which deleted block items, now removes only a bare marker line.
 - **The DL001 rule now matches GitHub anchors, including numbered repeated headings.** Each space gets its own hyphen, tabs and non-breaking spaces are dropped, fragments compare case-insensitively, edge hyphens stay, and a closing `##` sequence is dropped.

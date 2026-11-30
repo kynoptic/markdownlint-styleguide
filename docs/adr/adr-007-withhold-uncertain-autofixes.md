@@ -39,6 +39,7 @@ Declining cannot damage a file; the worst outcome is a warning the author fixes 
 - Positive: `--fix` never makes a line worse in these cases, and the warning still points the author at it.
 - Negative / risks: a single protected token withholds SC001's fix for its whole line, including words that could have been fixed safely, so `## Working with ACME Data` keeps `Data` capitalized when `ACME` is a proper noun rather than an acronym. After a stray inch mark such as `12"`, NLA001 offers no fix to the end of its paragraph.
 - Follow-ups: SC001's guard re-derives what the fix builder decides, so the two can disagree; [ADR-008](adr-008-one-derivation-per-decision.md) records the remaining instance and the planned single-pass fix builder.
+- Update (2026-11-30): the SC001 fix builder now keeps protected tokens verbatim and fixes the rest of the line, so a protected token no longer costs the whole line its fix. The guard stays as a safety net.
 
 ## References
 

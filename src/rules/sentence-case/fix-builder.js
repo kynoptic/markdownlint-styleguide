@@ -9,7 +9,68 @@ import { createSafeFixInfo } from '../autofix-safety.js';
 import { isAllCapsHeading, prepareTextForValidation, stripLeadingSymbols } from './case-classifier.js';
 import { escapeRegExp } from '../shared-utils.js';
 import { contextualAllCapsTerms } from '../shared-constants.js';
-import { exemptCodeTokens, splitTokenAffixes } from './word-validators.js';
+import { exemptCodeTokens, isProtectedToken, splitTokenAffixes } from './word-validators.js';
+
+/**
+ * Separators after which the heading checker, validateSubsequentWords, accepts
+ * a capitalized word, as in `## Priority 1: Critical fixes` or
+ * `## ADR 7 — Email template`. The checker looks only at the first occurrence
+ * of each in the raw text, including one inside a code span, link, emphasis,
+ * or quote. The bold-text checker has no such allowance.
+ */
+const CAPITALIZING_SEPARATORS = [':', '—', '–', '&'];
+
+/**
+ * Reports where a separator first occurs in one word of the placeholder text:
+ * in the word itself, or hidden inside a preserved segment that comes first.
+ *
+ * @param {string} word A whitespace-delimited word that may hold placeholders.
+ * @param {string} separator The separator to look for.
+ * @param {string[]} preserved The original text of each placeholder.
+ * @returns {'visible'|'hidden'|null} Where the first occurrence is, or null if absent.
+ */
+function firstSeparatorPlacement(word, separator, preserved) {
+  for (const part of word.split(/(__P_\d+__)/)) {
+    const placeholder = /^__P_(\d+)__$/.exec(part);
+    if (placeholder) {
+      if ((preserved[Number(placeholder[1])] || '').includes(separator)) {
+        return 'hidden';
+      }
+    } else if (part.includes(separator)) {
+      return 'visible';
+    }
+  }
+  return null;
+}
+
+/**
+ * Finds the word positions the heading checker lets stay capitalized: the word
+ * right after the first occurrence of each separator, when that occurrence ends
+ * its word. When the first occurrence is hidden in a preserved segment, the
+ * checker's follower is inside that segment, so no word is freed. A separator in
+ * the middle of a word (`Foo:Bar`) frees nothing here, although the checker
+ * accepts the word after it; that allowance is not mirrored.
+ *
+ * @param {string[]} words The whitespace-delimited words of the span.
+ * @param {string[]} preserved The original text of each placeholder.
+ * @returns {Set<number>} Indices of words that may keep a leading capital.
+ */
+function capitalizedFollowerIndices(words, preserved) {
+  const followers = new Set();
+  for (const separator of CAPITALIZING_SEPARATORS) {
+    for (let index = 0; index < words.length; index++) {
+      const placement = firstSeparatorPlacement(words[index], separator, preserved);
+      if (placement === null) {
+        continue;
+      }
+      if (placement === 'visible' && words[index].endsWith(separator) && index + 1 < words.length) {
+        followers.add(index + 1);
+      }
+      break;
+    }
+  }
+  return followers;
+}
 
 /**
  * Matches any internal bookkeeping token that must never reach a document: the
@@ -85,18 +146,28 @@ function isAllCapsSpan(text, isHeading) {
 
 /**
  * Converts a string to sentence case, respecting preserved segments and multi-word special terms.
+ *
+ * Each word is first checked with isProtectedToken, the same predicate the fix
+ * guard reads. A protected word keeps its casing, or takes the casing a forcing
+ * term configures, and the rest of the span is still sentence-cased, so one
+ * protected word no longer costs the whole line its fix.
+ *
  * @param {string} text - The text to convert
- * @param {Object} specialCasedTerms - Map of lowercase terms to their proper casing
- * @param {Object} [ambiguousTerms={}] - Map of terms that should preserve their original casing
+ * @param {Record<string, string>} specialCasedTerms - Map of lowercase terms to their proper casing
+ * @param {Record<string, unknown>} [ambiguousTerms={}] - Map of terms that should preserve their original casing
+ * @param {{isHeading?: boolean}} [options] - Set isHeading to false for bold text, which
+ *   decides whether the span counts as all caps the way its validator does
  * @returns {string | null} The fixed text, or null if no change is needed or no
  *   placeholder-safe fix can be built
  */
-export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}) {
+export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}, options = {}) {
+  const protectAcronymShapes = !isAllCapsSpan(text, options.isHeading !== false);
   // Strip emoji prefix before processing, re-prepend after
   const stripped = stripLeadingSymbols(text);
   const emojiPrefix = stripped !== text ? text.slice(0, text.indexOf(stripped)) : '';
   const textToProcess = stripped;
 
+  /** @type {string[]} */
   const preserved = [];
   // Preserve markup, code, links, versions, dates, bold, italic, and quoted text
   // An underscore delimiter counts as emphasis only outside a word, matching
@@ -132,8 +203,13 @@ export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}) {
     return null;
   }
 
+  // Only the heading checker accepts a capitalized word after a separator.
+  const capitalizedFollowers = options.isHeading === false ?
+    new Set() :
+    capitalizedFollowerIndices(words, preserved);
+
   let firstVisibleWordCased = false;
-  const fixedWords = words.map((w) => {
+  const fixedWords = words.map((w, index) => {
     if (w.startsWith('__P_')) {
       // Multi-word special terms (like "Agent Skills") count as having the first word
       // so subsequent words should be lowercase
@@ -147,6 +223,15 @@ export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}) {
     // lowercased even though validation (which strips punctuation) passes. (#290)
     const { lead, core, trail } = splitTokenAffixes(w);
     const lowerCore = core.toLowerCase();
+
+    // A protected word may become only what the guard allows: itself, or the
+    // casing a forcing term configures. An allowed-both-ways term keeps the
+    // author's casing, since the checker accepts either form.
+    if (isProtectedToken(w, specialCasedTerms, protectAcronymShapes)) {
+      firstVisibleWordCased = true;
+      const configured = specialCasedTerms[lowerCore];
+      return configured && !ambiguousTerms[lowerCore] ? lead + configured + trail : w;
+    }
 
     // Preserve ambiguous terms - they could be common nouns or proper nouns
     // (e.g., "Word" could be common noun "word" or Microsoft Word)
@@ -179,6 +264,24 @@ export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}) {
         return w; // Preserve "Word" as-is
       }
       return lead + core.toLowerCase() + trail; // Convert "WORD" or "word" to lowercase
+    }
+
+    // validateSubsequentWords accepts these later words as written, so the fix
+    // must not rewrite them: a possessive (`Morgan's`, `VPN's`), the pronoun
+    // `I`, and a capitalized word right after the first colon, dash, or
+    // ampersand when no configured casing applies to it. The checker's wider
+    // allowance for any short all-caps word is not mirrored, so a title-cased
+    // article such as "A" is still lowercased.
+    if (firstVisibleWordCased) {
+      if (/['’]s$/u.test(core) || core === 'I') {
+        return w;
+      }
+      // Sentence form only: a short all-caps word is already protected in
+      // mixed-case text, and in an all-caps span it must be lowercased.
+      const isCapitalized = core === core.charAt(0).toUpperCase() + core.slice(1).toLowerCase();
+      if (capitalizedFollowers.has(index) && !specialCasedTerms[lowerCore] && isCapitalized) {
+        return w;
+      }
     }
 
     if (specialCasedTerms[lowerCore]) {
@@ -261,7 +364,7 @@ export function buildHeadingFix(line, text, specialCasedTerms, safetyConfig, amb
   }
 
   const prefixLength = match[1].length + match[2].length;
-  const fixedText = toSentenceCase(text, specialCasedTerms, ambiguousTerms);
+  const fixedText = toSentenceCase(text, specialCasedTerms, ambiguousTerms, { isHeading: true });
 
   if (!fixedText || isCorruptingFix(text, fixedText, specialCasedTerms, isAllCapsSpan(text, true))) {
     return undefined;
