@@ -4,39 +4,33 @@ User-facing changes — new capabilities, behavior changes, fixes that affected 
 
 ## [Unreleased]
 
-Fixes to the SC001, DL001, DTC001, ELI001, and NLA001 rules, with SC001 and NLA001 autofixes that withhold a fix rather than damage text, and `mdsg init` configs that load the chosen preset.
+## [4.1.3] - 2026-11-30
+
+Fixes across all five custom rules, safer SC001 autofixes, and `mdsg init` setups that take effect.
 
 ### Added
 
 - **Flat basic and strict presets join the recommended one.** `basic-markdownlint.jsonc` and `strict-markdownlint.jsonc` hold each preset's rules in the form markdownlint's `extends` reads, and both are package exports.
 
-- **The NLA001 rule ignores ampersands inside straight double quotes.** Quotes pair in order of appearance, so an ampersand after one stray quote is still reported; typographic quotes create no exemption.
-
 ### Changed
 
-- **The NLA001 rule now reports an ampersand after an unclosed `[`.** An unclosed bracket is literal text in Markdown, so the rest of the line is prose.
-- **The ELI001 rule now reports empty items in nested and blockquoted lists.** Comment-only items and bare block openers such as `- >`, `- #`, or an empty code fence count as empty and get no automatic fix.
-- **The SC001 rule `--fix` now fixes lines that contain a protected word.** Code names, paths, filenames, and acronyms stay as written while the other words are sentence-cased, so `--fix` changes more lines than before.
+- **The NLA001 rule skips ampersands inside straight double quotes.** It now reports an ampersand after an unclosed `[`, which Markdown treats as plain text; typographic quotes create no exemption.
+- **The ELI001 rule judges emptiness by what an item renders.** Block and nested-list content no longer count as empty, empty items in blockquoted lists now report, and `--fix` removes only a bare marker line.
 
 ### Fixed
 
-- **Configs written by `mdsg init` now load the chosen preset.** The CLI templates extended `<level>-config.jsonc`, whose rules sit under a nested `config` key that `extends` ignores, so markdownlint ran its defaults, such as line length at 80 columns. The templates now extend `<level>-markdownlint.jsonc`, and `mdsg init --upgrade` repoints an old reference at the flat file of the same level.
-- **The `--github-action` workflow now lands where the CI server reads it.** When the repo has a `.gitea/workflows/` folder, `mdsg init` writes the workflow there, because Gitea Actions skips `.github/workflows/` in that case.
-- **The SC001 rule `--fix` keeps words the check accepts.** Possessives such as `VPN's`, the pronoun `I`, and a capitalized word after a heading's colon or dash are no longer lowercased.
-
-- **The ELI001 rule no longer treats block or nested-list content as empty.** This covers `1. 1. Some text` and items holding a heading, blockquote, code block, HTML block, or table. `--fix`, which deleted block items, now removes only a bare marker line.
-- **The DL001 rule now matches GitHub anchors, including numbered repeated headings.** Each space gets its own hyphen, tabs and non-breaking spaces are dropped, fragments compare case-insensitively, edge hyphens stay, and a closing `##` sequence is dropped.
-- **The NLA001 rule `--fix` no longer rewrites `&` in quotes spanning lines.** After a quote opens without closing, such as the inch mark in `12"`, the rest of the paragraph is still reported but gets no fix until a quote closes it.
-- **The SC001 rule now exempts more code identifiers.** That covers underscore names such as `HTTP_Client_V2`, names using a configured acronym, like `IO_Error`, and identifiers after a leading emoji or in bold text. `New_York` is still flagged.
-- **The SC001 rule `--fix` no longer damages code identifiers or leaks placeholders.** The violation is still reported with no fix attached, so `## Configure useEffect Support` no longer becomes `## Configure useeffect support`. Messages no longer quote a garbled `__PRESERVED_n__` token.
-- **The SC001 rule `--fix` leaves tokens with meaningful casing as written.** Underscore names, paths, filenames, acronym-shaped words, and `React.useEffect` are reported but not recased. `PATCH`, `MINOR`, `MAJOR`, all-caps headings, and `Files/Folders` pairs are still fixed.
-- **The SC001 rule no longer stops the whole lint on some headings.** A heading word holding a pattern character, such as the `B)` of a lettered option, made the rule throw.
+- **Setups written by `mdsg init` now take effect.** Configs load the chosen preset instead of markdownlint's defaults, and `--github-action` writes to `.gitea/workflows/` when that folder exists.
+- **The SC001 rule's `--fix` no longer damages code names or accepted words.** `useEffect`, `React.useEffect`, `VPN's`, the pronoun `I`, and a capital after a colon stay as written; uncertain fixes are withheld, not applied.
+- **The SC001 rule no longer flags mixed-case underscore names.** Names such as `EasyAntiCheat_EOS` are exempt, including in bold list items; prose compounds such as `New_York` are still flagged.
+- **The SC001 rule no longer stops the lint on some headings.** A heading word holding a pattern character, such as the `B)` of a lettered option, made the rule throw.
+- **The DL001 rule now matches GitHub's anchors, including repeated headings.** Each space gets its own hyphen, and a second `## Setup` resolves as `#setup-1`.
+- **The NLA001 rule's `--fix` no longer rewrites `&` after an unclosed quote.** After an inch mark such as `12"`, the ampersand is still reported but gets no fix until a quote closes.
 - **The DTC001 rule now honors its `timezone` and `defaultYear` settings.** Both were ignored, so every date was checked against New York time and the current year.
 
 ### Migration
 
-- **Repoint configs that extend a `*-config.jsonc` preset.** Run `npx mdsg init --cli --upgrade --preset <level>`, or change `config.extends` to the matching `*-markdownlint.jsonc` file by hand. Findings change once the preset applies: line-length errors stop, and preset styles such as dash list markers start reporting.
-- **Update links written against DL001's old anchor forms.** Collapsed, edge-trimmed, and `#foo-` anchors now report as dead; use the form GitHub renders. A heading inside a code block still counts as a link target.
+- **Repoint configs that extend a `*-config.jsonc` preset.** Run `npx mdsg init --cli --upgrade --preset <level>`, or change `config.extends` to the matching `*-markdownlint.jsonc` file. Findings change once the preset applies: line-length errors stop, and preset styles start reporting.
+- **Update links written against DL001's old anchor forms.** Collapsed, edge-trimmed, and `#foo-` anchors now report as dead; use the form GitHub renders.
 
 ---
 
@@ -588,6 +582,7 @@ Initial release of `markdownlint-custom-rules`.
 - **Added the `sentence-case-headings-bold` and `backtick-code-elements` rules.**
 
 [unreleased]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.1.2...HEAD
+[4.1.3]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.1.2...v4.1.3
 [4.1.2]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.1.1...v4.1.2
 [4.1.1]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.1.0...v4.1.1
 [4.1.0]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.0.4...v4.1.0

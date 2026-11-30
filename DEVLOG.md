@@ -4,8 +4,11 @@ Engineering record — refactors, internal tooling, build changes, ADRs, depende
 
 ## [Unreleased]
 
+## [4.1.3] - 2026-11-30
+
 Single-derivation rewrites behind the rule fixes, a withholding SC001 fix guard, stricter commit and PR gates, test tooling fixes, and dev dependency updates.
 
+- **`AGENTS.md` requires hook setup in new worktrees.** A fresh worktree runs no hooks until `npm ci` generates `.husky/_`, so two commits skipped every message, secret, and private-term check.
 - **The commit-msg hook scans messages for registered private terms.** The pre-commit scan covered staged files only, so a private term could still reach history through a commit message.
 - **`AGENTS.md` forbids copying text from other repos and archives.** Consumer headings and personal notes reached tests and fixtures at least three times; findings are now recorded as their shape with invented examples.
 - **`toSentenceCase` keeps protected tokens verbatim via `isProtectedToken`.** Over nine consumer repos, 6,465 reports were unchanged and fixed lines rose from 4,155 to 5,601. Fix-changed words the checker accepts fell from 574 to 360.
@@ -428,6 +431,7 @@ Documentation structure established.
 - **Organized the documentation with the Diátaxis framework.**
 
 [unreleased]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.1.2...HEAD
+[4.1.3]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.1.2...v4.1.3
 [4.1.2]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.1.1...v4.1.2
 [4.1.1]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.1.0...v4.1.1
 [4.1.0]: https://github.com/kynoptic/markdownlint-styleguide/compare/v4.0.4...v4.1.0
