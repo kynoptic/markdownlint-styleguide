@@ -174,6 +174,96 @@ export function isExemptCodeToken(token) {
 }
 
 /**
+ * Token shapes whose casing is meaningful to a machine rather than to a reader:
+ * an underscore between two word characters (`MAX_RETRY_COUNT`,
+ * `easy_Anti_Cheat`) or a path. A token is a path only when it ends in a file
+ * extension (`README.md`, `Report.tex`), contains two or more slashes
+ * (`docs/Guides/Setup`), starts with `./`, `../`, `~/` or `/`, or has a
+ * lowercase first segment followed by a capitalized one (`docs/Guide`). Any
+ * other single-slash pair of words (`Files/Folders`, `And/Or`) is prose.
+ *
+ * A file extension is a dot followed by one to ten letters or digits, starting
+ * with a letter. The character before the dot must not be a digit, which keeps
+ * a version-like token such as `1.X` out of the rule.
+ */
+const INTRAWORD_UNDERSCORE_PATTERN = /[\p{L}\p{N}]_+[\p{L}\p{N}]/u;
+const FILE_EXTENSION_PATTERN = /[\p{L}_-]\.[A-Za-z][A-Za-z0-9]{0,9}$/u;
+/**
+ * The #305 SemVer terms, whose all-caps form normalizes to lowercase rather
+ * than being kept as an acronym.
+ */
+const SEMVER_NORMALIZED_TERMS = new Set(['patch', 'minor', 'major']);
+const PATH_PREFIX_PATTERN = /^[^\p{L}\p{N}_.~/]*(?:\.{1,2}\/|~\/|\/)[^\s/]/u;
+
+/**
+ * Determines whether a slash-separated token reads as a directory followed by a
+ * capitalized entry (`docs/Guide`, `src/Components`): its first segment starts
+ * lowercase and a later segment starts uppercase.
+ *
+ * @param {string} core The token with surrounding punctuation removed.
+ * @returns {boolean} True when the token reads as a path.
+ */
+function isLowercaseDirectoryPath(core) {
+  const [first, ...rest] = core.split('/');
+  return rest.length > 0 && /^\p{Ll}/u.test(first) && rest.some((segment) => /^\p{Lu}/u.test(segment));
+}
+
+/**
+ * Determines whether one token, or one `/`- or `-`-separated segment of it, is
+ * acronym-shaped: all uppercase with two or more letters (`ZORBA`, `GA`), mixing
+ * uppercase letters with digits (`FY27`, `1Password`, `M365`), or carrying an
+ * uppercase letter after a lowercase one (`KeyChain`, `macOS`).
+ *
+ * @param {string} text The token core or segment.
+ * @returns {boolean} True when the text is acronym-shaped.
+ */
+function isAcronymShaped(text) {
+  const letterCount = (text.match(/\p{L}/gu) || []).length;
+  if (letterCount >= 2 && !/\p{Ll}/u.test(text)) {
+    return true;
+  }
+  if (/\p{Lu}/u.test(text) && /\p{N}/u.test(text)) {
+    return true;
+  }
+  return /\p{Ll}\p{Lu}/u.test(text);
+}
+
+/**
+ * Determines whether a token's casing must survive a fix even though the token
+ * is not recognized as a code identifier: an underscore constant, a path, or an
+ * acronym-shaped token. Reporting is unaffected: the token may still be flagged,
+ * but the fix guard withholds any candidate that recases it unless the
+ * configuration sets that casing (#343).
+ *
+ * The acronym-shape protection applies only inside mixed-case text, so the
+ * caller turns it off for a span that is all caps as a whole. It also skips the
+ * #305 SemVer terms PATCH, MINOR and MAJOR, which must normalize. Every other
+ * built-in, ambiguous or configured term stays protected.
+ *
+ * @param {string} token A whitespace-delimited token from the source text.
+ * @param {boolean} protectAcronymShapes False when the whole span is all caps.
+ * @returns {boolean} True when no fix may change the token's casing.
+ */
+function hasCasingSensitiveShape(token, protectAcronymShapes) {
+  const core = token.replace(IDENTIFIER_AFFIX_LEAD, '').replace(IDENTIFIER_AFFIX_TRAIL, '');
+  if (core === '') {
+    return false;
+  }
+  const isPath =
+    FILE_EXTENSION_PATTERN.test(core) ||
+    (core.match(/\//g) || []).length >= 2 ||
+    PATH_PREFIX_PATTERN.test(token) ||
+    isLowercaseDirectoryPath(core);
+  if (INTRAWORD_UNDERSCORE_PATTERN.test(core) || isPath) {
+    return true;
+  }
+  if (!protectAcronymShapes || SEMVER_NORMALIZED_TERMS.has(core.toLowerCase())) {
+    return false;
+  }
+  return [core, ...core.split(/[/-]/)].some(isAcronymShaped);
+}
+
+/**
  * Splits a token into the surrounding punctuation the fix builder's word loop
  * peels off and the core it keys the casing dictionary on.
  *
@@ -261,6 +351,8 @@ function configuredPhraseWords(tokens, specialCasedTerms) {
  * position each one holds among the span's whitespace-delimited tokens and every
  * replacement that is legitimate there. The fix guard in fix-builder.js checks
  * exactly these tokens at exactly these positions, from this one derivation (#342).
+ * A token is listed when it is an exempt code identifier or has a
+ * casing-sensitive shape (see hasCasingSensitiveShape).
  *
  * A token is always allowed to survive verbatim. It is additionally allowed to
  * become the casing the configuration forces on it, because the reporting paths
@@ -273,18 +365,24 @@ function configuredPhraseWords(tokens, specialCasedTerms) {
  * Listing the allowed replacements rather than dropping a configured token from
  * the list keeps the guard active on it: a configured token may become its
  * configured casing and nothing else, where dropping it permitted any rewrite.
+ * The only terms left off the acronym-shape check are the #305 SemVer terms
+ * PATCH, MINOR and MAJOR, which normalize.
  *
  * @param {string} text The span to scan.
  * @param {Object} [specialCasedTerms={}] Map of lowercase terms to their proper casing.
+ * @param {{protectAcronymShapes?: boolean}} [options] Set protectAcronymShapes to
+ *   false when the whole span is all caps, so its words may be sentence-cased.
  * @returns {Array<{token: string, index: number, allowed: string[]}>} The protected tokens.
  */
-export function exemptCodeTokens(text, specialCasedTerms = {}) {
+export function exemptCodeTokens(text, specialCasedTerms = {}, options = {}) {
+  const protectAcronymShapes = options.protectAcronymShapes !== false;
   const tokens = text.split(/\s+/).filter((token) => token !== '');
   const phraseWords = configuredPhraseWords(tokens, specialCasedTerms);
 
   return tokens
     .map((token, index) => ({ token, index }))
-    .filter(({ token }) => isExemptCodeToken(token))
+    .filter(({ token }) =>
+      isExemptCodeToken(token) || hasCasingSensitiveShape(token, protectAcronymShapes))
     .map(({ token, index }) => {
       const { lead, trail } = splitTokenAffixes(token);
       const allowed = [token];

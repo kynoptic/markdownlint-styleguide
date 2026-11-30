@@ -6,7 +6,7 @@
  */
 
 import { createSafeFixInfo } from '../autofix-safety.js';
-import { stripLeadingSymbols } from './case-classifier.js';
+import { isAllCapsHeading, prepareTextForValidation, stripLeadingSymbols } from './case-classifier.js';
 import { escapeRegExp } from '../shared-utils.js';
 import { contextualAllCapsTerms } from '../shared-constants.js';
 import { exemptCodeTokens, splitTokenAffixes } from './word-validators.js';
@@ -36,14 +36,18 @@ const INTERNAL_TOKEN_PATTERN = /__P_\d+__|__PRESERVED_\d+__/i;
  * @param {string} originalText The text the fix would replace.
  * @param {string} fixedText The replacement text.
  * @param {Object} specialCasedTerms Map of lowercase terms to their proper casing.
+ * @param {boolean} [allCapsSpan=false] True when the span is all caps as a whole,
+ *   which turns off the acronym-shape protection so its words can be fixed.
  * @returns {boolean} True when the fix must be discarded.
  */
-function isCorruptingFix(originalText, fixedText, specialCasedTerms) {
+function isCorruptingFix(originalText, fixedText, specialCasedTerms, allCapsSpan = false) {
   if (INTERNAL_TOKEN_PATTERN.test(fixedText)) {
     return true;
   }
 
-  const protectedTokens = exemptCodeTokens(originalText, specialCasedTerms);
+  const protectedTokens = exemptCodeTokens(originalText, specialCasedTerms, {
+    protectAcronymShapes: !allCapsSpan
+  });
   if (protectedTokens.length === 0) {
     return false;
   }
@@ -61,11 +65,31 @@ function isCorruptingFix(originalText, fixedText, specialCasedTerms) {
 }
 
 /**
+ * Decides whether a span is all caps as a whole, with the same call its
+ * validator makes: a heading passes its cleaned text to isAllCapsHeading, and
+ * bold text does not (#343).
+ *
+ * @param {string} text The heading or bold span.
+ * @param {boolean} isHeading True for a heading, false for bold text.
+ * @returns {boolean} True when the validator treats the span as all caps.
+ */
+function isAllCapsSpan(text, isHeading) {
+  const prepared = prepareTextForValidation(text);
+  if (!prepared) {
+    return false;
+  }
+  return isHeading ?
+    isAllCapsHeading(prepared.words, prepared.cleanedText) :
+    isAllCapsHeading(prepared.words);
+}
+
+/**
  * Converts a string to sentence case, respecting preserved segments and multi-word special terms.
  * @param {string} text - The text to convert
  * @param {Object} specialCasedTerms - Map of lowercase terms to their proper casing
  * @param {Object} [ambiguousTerms={}] - Map of terms that should preserve their original casing
- * @returns {string | null} The fixed text, or null if no change is needed
+ * @returns {string | null} The fixed text, or null if no change is needed or no
+ *   placeholder-safe fix can be built
  */
 export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}) {
   // Strip emoji prefix before processing, re-prepend after
@@ -75,7 +99,10 @@ export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}) {
 
   const preserved = [];
   // Preserve markup, code, links, versions, dates, bold, italic, and quoted text
-  const preservedSegmentsRegex = /`[^`]+`|\[[^\]]+\]\([^)]+\)|\[[^\]]+\]|\b(v?\d+\.\d+(?:\.\d+)?(?:-[a-zA-Z0-9.]+)?)\b|\b(\d{4}-\d{2}-\d{2})\b|(\*\*|__)(.*?)\3|(\*|_)(.*?)\5|"[^"]+"|(?<!\w)'[^']+'/g;
+  // An underscore delimiter counts as emphasis only outside a word, matching
+  // preserveSegments in shared-heuristics.js: `This_is_a_sentence` is one plain
+  // token, not a word wrapped around an italic `_is_` (#343).
+  const preservedSegmentsRegex = /`[^`]+`|\[[^\]]+\]\([^)]+\)|\[[^\]]+\]|\b(v?\d+\.\d+(?:\.\d+)?(?:-[a-zA-Z0-9.]+)?)\b|\b(\d{4}-\d{2}-\d{2})\b|\*\*.*?\*\*|(?<![\p{L}\p{N}_])__.*?__(?![\p{L}\p{N}_])|\*.*?\*|(?<![\p{L}\p{N}_])_.*?_(?![\p{L}\p{N}_])|"[^"]+"|(?<!\w)'[^']+'/gu;
 
   let processed = textToProcess.replace(preservedSegmentsRegex, (m) => {
     preserved.push(m);
@@ -193,8 +220,26 @@ export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}) {
     return w.toLowerCase();
   });
 
-  let fixed = fixedWords.join(' ');
-  fixed = fixed.replace(/__P_(\d+)__/g, (_, idx) => preserved[Number(idx)]);
+  // A placeholder inside a larger word ("foo*Bar*baz" becomes "foo__P_0__baz")
+  // is cased along with its host word, so the restore matches in any casing.
+  // Each restore is counted, and the fix is offered only after confirming every
+  // placeholder issued above was restored exactly once: a mangled placeholder
+  // the pattern cannot see, or a placeholder-shaped literal in the source that
+  // it wrongly matches, then yields no fix rather than a corrupted one (#343).
+  const restoreCounts = new Array(preserved.length).fill(0);
+  const fixed = fixedWords.join(' ').replace(/__P_(\d+)__/gi, (placeholder, idx) => {
+    const index = Number(idx);
+    if (index >= preserved.length) {
+      return placeholder;
+    }
+    restoreCounts[index]++;
+    return preserved[index];
+  });
+
+  const everyPlaceholderRestoredOnce = restoreCounts.every((count) => count === 1);
+  if (!everyPlaceholderRestoredOnce) {
+    return null;
+  }
 
   const fullFixed = emojiPrefix + fixed;
   return fullFixed === text ? null : fullFixed;
@@ -218,7 +263,7 @@ export function buildHeadingFix(line, text, specialCasedTerms, safetyConfig, amb
   const prefixLength = match[1].length + match[2].length;
   const fixedText = toSentenceCase(text, specialCasedTerms, ambiguousTerms);
 
-  if (!fixedText || isCorruptingFix(text, fixedText, specialCasedTerms)) {
+  if (!fixedText || isCorruptingFix(text, fixedText, specialCasedTerms, isAllCapsSpan(text, true))) {
     return undefined;
   }
 
@@ -256,7 +301,10 @@ export function buildBoldTextFix(line, originalBoldText, fixedBoldText, safetyCo
   const boldPattern = `**${originalBoldText}**`;
   const boldIndex = line.indexOf(boldPattern, startIndex);
 
-  if (boldIndex === -1 || isCorruptingFix(originalBoldText, fixedBoldText, specialCasedTerms)) {
+  if (
+    boldIndex === -1 ||
+    isCorruptingFix(originalBoldText, fixedBoldText, specialCasedTerms, isAllCapsSpan(originalBoldText, false))
+  ) {
     return undefined;
   }
 
