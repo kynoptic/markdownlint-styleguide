@@ -168,6 +168,10 @@ export default {
           // If stripping left nothing meaningful, skip.
           if (!url || url.length < 4) continue;
 
+          // A URL written as its own link text ("[https://x](https://x)") is
+          // already a link; the regex's \S+ runs on through the destination.
+          if (line[urlStart - 1] === '[' && match[0].includes('](')) continue;
+
           // Check per-column contexts for the start of the URL.
           if (ctx.isInInlineCode(i, urlStart)) continue;
           if (ctx.isInLinkDestination(i, urlStart)) continue;

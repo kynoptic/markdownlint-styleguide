@@ -476,6 +476,22 @@ export const casingTerms = {
  * @type {Record<string, { properForm: string, reason: string }>}
  */
 export const ambiguousTerms = {
+  rest: {
+    properForm: 'REST',
+    reason: 'Could be noun "rest" (the remainder) OR the REST architectural style'
+  },
+  render: {
+    properForm: 'Render',
+    reason: 'Could be verb "render" OR the Render hosting service'
+  },
+  may: {
+    properForm: 'May',
+    reason: 'Could be modal verb "may" OR the month of May'
+  },
+  bash: {
+    properForm: 'Bash',
+    reason: 'Could be the lowercase bash command OR the Bash shell by name'
+  },
   word: {
     properForm: 'Word',
     reason: 'Could be common noun "word" OR Microsoft Word (the software)'
@@ -771,6 +787,7 @@ export const camelCaseExemptions = new Set([
   'DoorDash', 'GrubHub', 'UberEats',
   'TechCrunch', 'VentureBeat',
   'OpenAI', 'DeepMind', 'AlphaGo', 'AlphaFold', 'ChatGPT', 'MidJourney',
+  'xAI', 'reCAPTCHA',
   'LaTeX', 'BibTeX', 'MiKTeX', 'XeTeX', 'LuaTeX', 'ConTeXt', // TeX-related
   'DocuSign', 'SalesForce', 'HubSpot', 'MailChimp', 'ServiceNow',
   'LastPass', 'BitLocker', 'NordVPN', 'ExpressVPN', 'OnePassword',

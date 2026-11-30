@@ -370,15 +370,18 @@ function dateTimeConsistency(params, onError) {
       const month = MONTH_INDEX.get(monthRaw.replace(/\.$/, '').toLowerCase());
       const day = Number(dayRaw);
       const yearGiven = yearRaw !== undefined;
+      // A date without a year takes the year of an earlier date on the same
+      // line, as in "from Wednesday, January 1, 2020, to Friday, January 3".
+      const inheritedYear = lastDate && lastDate.yearKnown ? lastDate.year : undefined;
       const year = yearGiven
         ? Number(yearRaw)
-        : (defaultYear ?? new Date().getFullYear());
+        : (inheritedYear ?? defaultYear ?? new Date().getFullYear());
 
       if (!month || !isValidDate(year, month, day)) {
         continue;
       }
 
-      lastDate = { year, month, day, yearGiven, index: matchStart };
+      lastDate = { year, month, day, yearGiven, yearKnown: yearGiven || inheritedYear !== undefined, index: matchStart };
 
       if (weekdayRaw) {
         const actual = actualWeekday(timezone, year, month, day);

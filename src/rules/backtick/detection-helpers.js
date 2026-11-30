@@ -29,6 +29,9 @@ const importProseObjects = new Set([
   'any', 'this', 'that', 'these', 'those', 'from', 'into', 'in', 'on',
   'with', 'without', 'for', 'via', 'using', 'under', 'over', 'to',
   'them', 'it', 'and', 'or', 'is', 'are', 'was', 'were', 'will', 'be',
+  // Helper and modal verbs: "an import would load", "the import does nothing"
+  'would', 'could', 'should', 'does', 'did', 'can', 'may', 'might', 'must',
+  'has', 'had',
   // Quantifiers and generic modifiers
   'new', 'old', 'more', 'something', 'everything', 'anything', 'nothing',
   'other', 'custom', 'external', 'internal', 'local', 'global', 'default',

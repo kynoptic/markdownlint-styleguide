@@ -17,6 +17,8 @@ import { lint } from 'markdownlint/promise';
 import sentenceCaseHeading from '../../src/rules/sentence-case-heading.js';
 import backtickCodeElements from '../../src/rules/backtick-code-elements.js';
 import noDeadInternalLinks from '../../src/rules/no-dead-internal-links.js';
+import noBareUrls from '../../src/rules/no-bare-urls.js';
+import dateTimeConsistency from '../../src/rules/date-time-consistency.js';
 
 /**
  * Lint a Markdown string with a single custom rule.
@@ -136,6 +138,40 @@ describe('FP regression corpus - no-dead-internal-links (DL001)', () => {
     test('should still flag a broken link in ordinary prose', async () => {
       const content = '[x](./definitely-missing-file.md)';
       const errors = await lintWithRule(content, noDeadInternalLinks);
+      expect(errors.length).toBeGreaterThan(0);
+    });
+  });
+});
+
+/**
+ * Classes from a consumer survey: each pair is a false-positive fixture that
+ * must stay clean and a same-class true positive that must still be reported.
+ */
+const cases = [
+  ['SC001 ordinary word matching a casing term', sentenceCaseHeading, '# Notes\n\n- **Tables now render as plain text and the rest may wait.**', '# Notes\n\n- **Call the Rest API From Here**'],
+  ['SC001 placeholder ID as first word', sentenceCaseHeading, '## TICKET-XXX: summary line', '## TICKET-XXX: Summary Line Here'],
+  ['SC001 lettered outline label', sentenceCaseHeading, '### B. The role of the cache', '### B. The Role Of The Cache'],
+  ['BCE001 model name with a version', backtickCodeElements, 'The reviewer runs on Model-7.2 at high effort.', 'Edit config-7.2.json before the run.'],
+  ['BCE001 version number', backtickCodeElements, 'The index was read at release v3.4 last week.', 'Open release-notes.md before the run.'],
+  ['BCE001 brand names in mixed case', backtickCodeElements, 'Models from xAI and pages using reCAPTCHA load slowly on iPhones and iPads.', 'Set the userName variable in getUserData() first.'],
+  ['BCE001 product name joined to a version', backtickCodeElements, '| Client | Mode |\n| --- | --- |\n| Mail app iOS13 | dark |', '| Client | Mode |\n| --- | --- |\n| Run npm install | dark |'],
+  ['BCE001 import followed by an English word', backtickCodeElements, 'An inline import would load the whole file, and the import does nothing else.', 'Add import os at the top of the script.'],
+  ['BCE001 footnote number after a period', backtickCodeElements, 'It fails in older desktop clients.4 Most teams test early.', 'It fails when clients.json is missing.'],
+  ['BCE001 slash list of IDs or versions', backtickCodeElements, 'See ADR-021/022/024 and the 5.5/5.4-mini pair for the history.', 'See src/rules/index.js for the history.'],
+  ['BU001 URL used as its own link text', noBareUrls, 'Docs. Accessed May 2, 2026. [https://example.com/docs/guide](https://example.com/docs/guide).', 'Docs. Accessed May 2, 2026. https://example.com/docs/guide'],
+  ['DL001 heading anchor with underscores and a dot', noDeadInternalLinks, '- [sample_run_data.json](#sample_run_datajson)\n\n## sample_run_data.json\n\nText.', '- [sample](#sample_run_data_missing)\n\n## sample_run_data.json\n\nText.'],
+  ['DTC001 date range inheriting the first date\'s year', dateTimeConsistency, 'The window ran from Wednesday, January 1, 2020, to Friday, January 3.', 'The window ran from Wednesday, January 1, 2020, to Thursday, January 3.']
+];
+
+describe('FP regression corpus - consumer survey classes', () => {
+  describe.each(cases)('%s', (_label, rule, falsePositive, truePositive) => {
+    test('should not report the false-positive fixture', async () => {
+      const errors = await lintWithRule(falsePositive, rule);
+      expect(errors.map((e) => e.errorDetail || e.ruleDescription)).toEqual([]);
+    });
+
+    test('should still report the same-class true positive', async () => {
+      const errors = await lintWithRule(truePositive, rule);
       expect(errors.length).toBeGreaterThan(0);
     });
   });

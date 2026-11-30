@@ -491,6 +491,12 @@ export function validateFirstWord(firstWord, firstIndex, phraseIgnore, specialCa
     return { isValid: true };
   }
 
+  // An all-caps ID with a hyphenated suffix ("TICKET-123", a "TICKET-XXX"
+  // placeholder) is a reference, not a word to sentence-case.
+  if (/^[A-Z]{2,}(?:-[A-Z0-9]+)+:?$/.test(firstWord) && /[0-9]|-X+\b/.test(firstWord)) {
+    return { isValid: true };
+  }
+
   // Skip if year at start
   if (/^\d{4}(?:\D|$)/.test(headingText)) {
     return { isValid: true };

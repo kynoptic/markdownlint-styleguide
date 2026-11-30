@@ -155,9 +155,15 @@ function shouldExemptFromValidation(headingText, textWithoutMarkup) {
  * @param {string[]} words Array of words from the heading.
  * @returns {number} Index of first word to validate, or -1 if none found.
  */
-function findFirstValidationWord(words) {
+function findFirstValidationWord(words, cleanedText = '') {
   let firstIndex = 0;
   const numeric = /^[-\d.,/]+$|^\d+[a-z]$/;
+
+  // A single-letter outline label ("B. The role of …") numbers the heading
+  // the way "2." does, so the word after it is the first word.
+  if (/^[A-Z][.)]\s+\S/.test(cleanedText) && /^[A-Z][.)]?$/.test(words[0] || '')) {
+    firstIndex = 1;
+  }
 
   while (
     firstIndex < words.length &&
@@ -343,7 +349,7 @@ function prepareTextForValidation(headingText) {
  * @returns {{isValid: boolean, errorMessage?: string}} Validation result.
  */
 function performWordValidation(words, cleanedText, phraseIgnore, hadLeadingEmoji, specialCasedTerms, ambiguousTerms = {}) {
-  const firstIndex = findFirstValidationWord(words);
+  const firstIndex = findFirstValidationWord(words, cleanedText);
   if (firstIndex === -1) {
     return { isValid: true };
   }

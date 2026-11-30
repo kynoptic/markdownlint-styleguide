@@ -240,6 +240,25 @@ function backtickCodeElements(params, onError) {
           continue;
         }
 
+        // A model or product name with a version ("Model-7.2") and a bare
+        // version number ("v3.4", "v2.1.292") have no file extension, though
+        // the file-name pattern reads the last dotted segment as one.
+        if (/^[A-Z][A-Za-z]*-\d+(?:\.\d+)+(?:-?[a-z]+)?$/.test(fullMatch) || /^v\d+(?:\.\d+)+$/.test(fullMatch)) {
+          continue;
+        }
+
+        // A footnote number set right after a sentence's period ("clients.4
+        // Most teams") is a citation marker, not a file extension.
+        if (/^[a-z]+\.\d{1,3}$/.test(fullMatch) && /^\s+[A-Z]/.test(line.slice(end))) {
+          continue;
+        }
+
+        // A slash list of IDs or versions ("ADR-021/022/024", "5.5/5.4-mini")
+        // is shorthand for several references, not a file system path.
+        if (fullMatch.includes('/') && fullMatch.split('/').every((seg) => /^(?:[A-Z]+-)?\d+(?:\.\d+)*(?:-[a-z]+)?$/.test(seg))) {
+          continue;
+        }
+
         // Skip matches that begin mid-word because an apostrophe (or other
         // non-word character the regex cannot cross) split an ordinary token.
         // For prose like "stop/don't/wait/wrong/undo/actually" the path pattern
@@ -412,8 +431,11 @@ function backtickCodeElements(params, onError) {
           continue;
         }
 
-        // Skip camelCase exemptions (brand names like iPhone, eBay, etc.)
-        if (camelCaseExemptions.has(fullMatch)) {
+        // Skip camelCase exemptions (brand names like iPhone, eBay, etc.),
+        // their plurals ("iPhones"), and a product joined to its version
+        // ("iOS13", "macOS14.2").
+        const exemptStem = fullMatch.replace(/(?:s|\d+(?:\.\d+)*)$/, '');
+        if (camelCaseExemptions.has(fullMatch) || (exemptStem !== fullMatch && camelCaseExemptions.has(exemptStem))) {
           continue;
         }
 

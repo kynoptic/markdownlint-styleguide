@@ -43,8 +43,10 @@ function headingToAnchor(heading) {
     .trim()
     // Remove HTML tags
     .replace(/<[^>]+>/g, '')
-    // Remove markdown formatting
-    .replace(/[*_`[\]]/g, '')
+    // Remove markdown formatting. Underscores go only at a word's edge, where
+    // they mark emphasis; GitHub keeps one inside a word ("run_data").
+    .replace(/[*`[\]]/g, '')
+    .replace(/(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, '')
     // Remove every character that is not a Unicode letter, number, mark,
     // underscore, whitespace, or hyphen. GitHub keeps accented Latin letters
     // (Di\u00e1taxis -> di\u00e1taxis) but strips punctuation rather than hyphenating it,

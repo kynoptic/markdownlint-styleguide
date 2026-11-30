@@ -4,6 +4,14 @@ User-facing changes — new capabilities, behavior changes, fixes that affected 
 
 ## [Unreleased]
 
+### Fixed
+
+- **The SC001 rule no longer capitalizes ordinary words that match brands.** Words like "render", "rest", and "may" stay lowercase, and headings that open with an ID such as `TICKET-123:` or an outline label such as `B.` pass.
+- **The BCE001 rule no longer backticks versions, brand names, or footnote numbers.** Model names with versions, `v3.4`-style versions, brands such as xAI and their plurals, slash lists of IDs, and "import" before a helper verb are left alone.
+- **The BU001 rule accepts a link whose text is its own address.**
+- **The DL001 rule now finds headings that contain underscores.**
+- **The DTC001 rule takes a missing year from an earlier date on the line.**
+
 ## [4.1.3] - 2026-11-30
 
 Fixes across all five custom rules, safer SC001 autofixes, and `mdsg init` setups that take effect.
