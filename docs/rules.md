@@ -80,7 +80,7 @@ Validate internal links to files and heading anchors. Reports links whose target
 - `linkBase` (`"file"` or `"root"`, default `"file"`): resolve root-relative links (`/path`) from either the linking file's directory or the repository root.
 - `repoRoot` (string, default auto-detected): the repository root used when `linkBase` is `"root"`. Auto-detected by walking up to a `.git` marker.
 
-Anchor checks use GitHub-style slugs: Unicode letters are retained and punctuation is stripped, so "Diátaxis" becomes `diátaxis`. Hyphens left at the edges stay, so "— Alpha —" becomes `-alpha-`. A repeated heading gets a numbered suffix, so the second "Repeat" is `#repeat-1`. Fragments match case-insensitively.
+Anchor checks use GitHub-style slugs: Unicode letters are retained and punctuation is stripped, so "Diátaxis" becomes `diátaxis`. Hyphens left at the edges stay, so "— Alpha —" becomes `-alpha-`. A repeated heading gets a numbered suffix, so the second "Repeat" is `#repeat-1`. Fragments match case-insensitively. An ATX closing sequence is dropped before slugging, so `## Foo ##` is `#foo` and a link to `#foo-` is reported; headings inside code blocks still count as link targets, a known limit.
 
 ## `no-literal-ampersand` (NLA001)
 
