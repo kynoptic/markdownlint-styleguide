@@ -179,8 +179,9 @@ export function isExemptCodeToken(token) {
  * an underscore between two word characters (`MAX_RETRY_COUNT`,
  * `easy_Anti_Cheat`) or a path. A token is a path only when it ends in a file
  * extension (`README.md`, `Report.tex`), contains two or more slashes
- * (`docs/Guides/Setup`), or starts with `./`, `../`, `~/` or `/`. A single-slash
- * pair of words (`Files/Folders`, `And/Or`) is prose.
+ * (`docs/Guides/Setup`), starts with `./`, `../`, `~/` or `/`, or has a
+ * lowercase first segment followed by a capitalized one (`docs/Guide`). Any
+ * other single-slash pair of words (`Files/Folders`, `And/Or`) is prose.
  *
  * A file extension is a dot followed by one to six letters or digits, starting
  * with a letter. The character before the dot must not be a digit, which keeps
@@ -189,6 +190,19 @@ export function isExemptCodeToken(token) {
 const INTRAWORD_UNDERSCORE_PATTERN = /[\p{L}\p{N}]_+[\p{L}\p{N}]/u;
 const FILE_EXTENSION_PATTERN = /[\p{L}_-]\.[A-Za-z][A-Za-z0-9]{0,5}$/u;
 const PATH_PREFIX_PATTERN = /^[^\p{L}\p{N}_.~/]*(?:\.{1,2}\/|~\/|\/)[^\s/]/u;
+
+/**
+ * Determines whether a slash-separated token reads as a directory followed by a
+ * capitalized entry (`docs/Guide`, `src/Components`): its first segment starts
+ * lowercase and a later segment starts uppercase.
+ *
+ * @param {string} core The token with surrounding punctuation removed.
+ * @returns {boolean} True when the token reads as a path.
+ */
+function isLowercaseDirectoryPath(core) {
+  const [first, ...rest] = core.split('/');
+  return rest.length > 0 && /^\p{Ll}/u.test(first) && rest.some((segment) => /^\p{Lu}/u.test(segment));
+}
 
 /**
  * Determines whether one token, or one `/`- or `-`-separated segment of it, is
@@ -235,7 +249,8 @@ function hasCasingSensitiveShape(token, specialCasedTerms, protectAcronymShapes)
   const isPath =
     FILE_EXTENSION_PATTERN.test(core) ||
     (core.match(/\//g) || []).length >= 2 ||
-    PATH_PREFIX_PATTERN.test(token);
+    PATH_PREFIX_PATTERN.test(token) ||
+    isLowercaseDirectoryPath(core);
   if (INTRAWORD_UNDERSCORE_PATTERN.test(core) || isPath) {
     return true;
   }

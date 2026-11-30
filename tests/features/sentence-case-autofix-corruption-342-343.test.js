@@ -263,6 +263,8 @@ describe('a fix never changes the casing of an underscore, path or filename toke
   test.each([
     '## Read src/My_Module_Name.js Carefully',
     '## Read src/Main.js Carefully',
+    '## Read docs/Guide Carefully',
+    '## Open src/Components Now',
     '## Edit Report.tex Today',
     '## Open Notes.vim Now',
     '## Build Project.cmake Now',
@@ -291,16 +293,16 @@ describe('a fix never changes the casing of an underscore, path or filename toke
 });
 
 describe('a single-slash pair of ordinary words is prose, not a path', () => {
-  // A file extension, two or more slashes, or a leading `./`, `../`, `~/` or
-  // `/` marks a token as a path. A pair like `Files/Folders` is prose and is
-  // sentence-cased like any other word.
+  // A file extension, two or more slashes, a leading `./`, `../`, `~/` or `/`,
+  // or a lowercase segment followed by a capitalized one (`docs/Guide`) marks a
+  // token as a path. A pair like `Files/Folders` is prose and is sentence-cased
+  // like any other word.
   test.each([
     ['## Manage Files/Folders', '## Manage files/folders'],
     ['## Handling Schema/Model Changes', '## Handling schema/model changes'],
     ['## Choose And/Or Here', '## Choose and/or here'],
     ['## Report Pass/Fail Results', '## Report pass/fail results'],
-    ['## Handling Input/Output Errors', '## Handling input/output errors'],
-    ['## Read docs/Guide Carefully', '## Read docs/guide carefully']
+    ['## Handling Input/Output Errors', '## Handling input/output errors']
   ])('GIVEN %s WHEN autofixed THEN the prose pair is sentence-cased', async (input, expected) => {
     expect(await autofix(input)).toBe(expected);
   });
