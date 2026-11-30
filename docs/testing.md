@@ -96,6 +96,8 @@ test('does not report violations for passing fixture', async () => {
 });
 ```
 
+A fixture test asserts the exact line numbers it expects to be reported, and that each expected violation carries or lacks a fix, rather than a count. A count stays green when one line stops being reported and another starts.
+
 **Feature test categories**:
 
 - Passing fixtures (valid markdown that should not trigger violations)
@@ -121,6 +123,8 @@ Performance tests check that rules meet latency and memory thresholds:
 - **Scope**: Execution time, memory usage, garbage collection profiling, throughput
 - **When to write**: After optimizations, when changing hot paths, or when adding new rules
 - **Documentation**: See `tests/performance/README.md` for detailed usage and interpretation guide
+
+Wall-clock benchmarks run only under `npm run test:performance`, whose configuration uses a single worker. The default `npm test` run excludes `tests/performance/` and keeps no tight timing thresholds, because parallel workers share the CPU and inflate timings past any tight threshold. Test that disabled telemetry costs nothing by asserting nothing is recorded, not by measuring time.
 
 Run with garbage collection profiling:
 
@@ -267,6 +271,14 @@ Use this validation loop to identify and fix false positives when improving rule
 5. **Verify fixes**: run `npm test` and re-run auto-fix on the consumer.
 
 6. **Undo consumer changes** with `git checkout -- .` before committing markdownlint-styleguide fixes.
+
+### Compare a rule change against `main`
+
+A rule change can pass every test and still damage real documents, because the tests pin chosen examples. Before review, and again after each revision, run the rule from `main` and the rule from the branch over a read-only copy of each consumer repository, with only that rule enabled and the consumer's own configuration for it. Compare both the reports and the `--fix` output line by line. When counting report lines, match file paths that contain spaces, such as `^.+\.md:[0-9]+`; a pattern that stops at the first space undercounts.
+
+Write tests and examples from invented text of the same shape, such as `## Working with ACME Data` or a person named `Morgan`, never from the consumer's documents.
+
+`tests/features/fp-regression-corpus.test.js` keeps one entry per false-positive class found this way. Each entry pairs a fixture that must report nothing with a true positive of the same class that must still be reported, so a fix cannot pass by muting the rule.
 
 ## False-positive audit round consolidation
 

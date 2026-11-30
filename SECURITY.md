@@ -13,7 +13,7 @@ The CI pipeline runs two complementary security scanners on every pull request a
 
 ### Severity thresholds
 
-Builds fail automatically when high or critical vulnerabilities are detected in production dependencies (`npm audit --omit=dev --audit-level=high`). Development dependencies are excluded from blocking checks but should still be addressed when practical.
+Builds fail when `npm audit --omit=dev --audit-level=high` finds a high or critical vulnerability in a production dependency, and when osv-scanner finds any vulnerability in `package-lock.json` that `osv-scanner.toml` does not except. osv-scanner reads development dependencies too, so a vulnerable development dependency also fails the build.
 
 ### Scan reports
 
@@ -25,23 +25,9 @@ Vulnerability scan results are uploaded as artifacts for every CI run and retain
 
 ### Exception policy
 
-When vulnerabilities cannot be immediately resolved (for example, no patch available, or patch requires breaking changes), they may be temporarily excepted using policy files:
+When vulnerabilities cannot be immediately resolved (for example, no patch available, or patch requires breaking changes), they may be temporarily excepted in osv-scanner's policy file.
 
-#### npm audit exceptions
-
-Edit `.npmauditrc.json` to add exceptions:
-
-```json
-{
-  "exceptions": [
-    {
-      "id": "GHSA-xxxx-xxxx-xxxx",
-      "reason": "No patch available; requires major version upgrade",
-      "expiry": "2025-12-31"
-    }
-  ]
-}
-```
+`npm audit` has no exception file. A high or critical advisory in a production dependency fails CI until the dependency is updated, overridden to a fixed version in `package.json`, or replaced.
 
 #### osv-scanner exceptions
 

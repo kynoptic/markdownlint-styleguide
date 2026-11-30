@@ -162,6 +162,8 @@ targets:
       - ~/Projects/*/.markdownlint-cli2.jsonc
 ```
 
+A target's `merge`, `cleanDest`, and `createDirs` settings fall back to the file's `defaults` block, then to `false`. With `merge` on, a JSON or JSONC destination is merged one level deep: the template's value wins for a key both files define, keys only the destination defines are kept, and the template's comments survive. If the destination cannot be merged, the template overwrites it. A destination or wildcard containing `..` is rejected before it is expanded. A target with `skipIfExists` never overwrites an existing file.
+
 ### Available presets
 
 - **Basic** - Minimal enforcement; good for getting started

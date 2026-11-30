@@ -48,7 +48,7 @@ The generated config includes `"gitignore": true`, so markdownlint-cli2 automati
 | `no-bare-url` | BU001 | Yes | Prevents bare URLs in content |
 | `no-dead-internal-links` | DL001 | No | Detects broken internal links |
 | `no-literal-ampersand` | NLA001 | Yes | Replaces `&` with "and" |
-| `no-empty-list-items` | ELI001 | Yes | Flags empty or whitespace-only list items |
+| `no-empty-list-items` | ELI001 | Bare markers only | Flags empty or whitespace-only list items |
 | `date-time-consistency` | DTC001 | Yes | Validate weekdays, `EST`/`EDT`, and UTC offsets against the date |
 
 Auto-fixes use confidence scoring: high-confidence fixes apply automatically, ambiguous cases are flagged for review, and uncertain changes are skipped. See [rules reference](docs/rules.md) for full details.

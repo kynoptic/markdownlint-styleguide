@@ -50,3 +50,13 @@ Files are named `adr-NNN-short-title.md` where:
   Centralized document context detection shared across rules
 - [ADR-006: Manual dependency updates](adr-006-manual-dependency-updates.md) -
   Manual updates with GitHub vulnerability alerts and CI security checks
+- [ADR-007: Withhold uncertain autofixes](adr-007-withhold-uncertain-autofixes.md) -
+  Report without a fix rather than repair a fix that could damage text
+- [ADR-008: One derivation per decision](adr-008-one-derivation-per-decision.md) -
+  Compute each shared answer once so checker and fixer cannot disagree
+- [ADR-009: No advisory findings](adr-009-no-advisory-findings.md) -
+  Never report an uncertain finding, since every markdownlint violation fails
+- [ADR-010: Precision over recall](adr-010-precision-over-recall.md) -
+  Heuristics report only on positive evidence and accept known misses
+- [ADR-011: Incremental lint cache](adr-011-incremental-lint-cache.md) -
+  Opt-in per-file result cache with link-dependency invalidation

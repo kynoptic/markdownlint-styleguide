@@ -98,9 +98,12 @@ flowchart TD
 
 - `acronyms`: string[] — Acronyms that must be uppercase. The lowercase or mixed-case form is flagged and fixed to the configured uppercase form (e.g. `cefr` → `CEFR`).
 - `properNouns`: string[] — Proper nouns whose capitalized form is allowed. The lowercase common-word homograph is **not** flagged, so adding `Craft` permits both `Craft` and the everyday word `craft`.
+- `ignoreAfterEmoji`: boolean (default: false) — Check only the text before the first emoji in a heading or bold label, for status markers such as `## Release plan 🚧 Waiting On Review`. An emoji inside a code span does not count.
 - Deprecated: `specialTerms` — Alias for `properNouns`; existing configs keep working. `technicalTerms` is also deprecated. Prefer `acronyms` for terms that must be uppercase and `properNouns` for terms that merely allow a capitalized form.
 
-Defaults: Built-in dictionary of proper nouns and tech terms covers most teams. Fixable: Yes.
+Configured `acronyms` and `properNouns` add to the built-in dictionary rather than replacing it, and both count when the rule decides whether an underscore name such as `IO_Error` is a code identifier.
+
+Defaults: The built-in dictionary holds official product and brand names (`GitHub Actions`) and common technical acronyms. Generic feature names stay in sentence case, so "API reference" is never forced to capitals. Names that are also everyday words, such as "Time Machine", are left out; add them to a project's `properNouns`. Fixable: Yes, except where the fix is withheld; see the [rule reference](rules.md#automatic-fix).
 
 ---
 
@@ -119,7 +122,7 @@ Fixable: Yes.
 
 - `allowedDomains`: string[] — Domains exempt from bare URL reporting.
 
-Fixable: Yes (wrap in `<...>`). Requires markdown-it with `linkify: true`.
+Fixable: Yes (wrap in `<...>`). The rule scans raw text, so it needs no markdown-it `linkify` setting.
 
 ---
 
@@ -129,7 +132,8 @@ Fixable: Yes (wrap in `<...>`). Requires markdown-it with `linkify: true`.
 - `checkAnchors`: boolean (default: true) — Validate `#anchors` against headings. Anchors use GitHub-style slugs that retain Unicode letters and strip punctuation, so a heading "Diátaxis" resolves to `diátaxis`.
 - `allowedExtensions`: string[] (default: ["`.md`", "`.markdown`"]) — Extensions to append when resolving extensionless links.
 - `allowPlaceholders`: boolean (default: true) — Skip placeholder-looking targets (e.g. `path/to/file`). Set to `false` to flag them.
-- `linkBase`: `"file"` | `"root"` (default: `"file"`) — How root-relative links (those beginning with `/`) resolve: relative to the linking file, or from the repository root.
+- `placeholderPatterns`: string[] — Patterns that mark a target as a placeholder. Replaces the built-in list rather than adding to it; the [rule reference](rules.md#placeholders) lists the defaults and how matching works.
+- `linkBase`: `"file"` | `"root"` (default: `"file"`) — How relative links such as `docs/guide.md` resolve: from the linking file's folder, or from the repository root. Same-file anchors are unaffected, and a link beginning with `/` is checked as an absolute path on disk under either setting.
 - `repoRoot`: string (default: auto-detected) — Repository root used when `linkBase` is `"root"`. When omitted, detected by walking up to the nearest `.git` marker.
 
 Fixable: No.
@@ -138,7 +142,7 @@ Fixable: No.
 
 ## `no-literal-ampersand` (NLA001)
 
-- exceptions: string[] — Phrases where `&` is allowed (e.g., `R&D`). Defaults: `R&D`, `Q&A`, `M&A`, `S&P`, `AT&T`.
+- `exceptions`: string[] — Phrases where `&` is allowed (e.g., `R&D`), added to the defaults `R&D`, `Q&A`, `M&A`, `S&P`, and `AT&T`. Only the ampersand inside a listed phrase is exempt; another ampersand on the same line is still reported.
 - `skipCodeBlocks`: boolean (default: true) — Skip fenced/indented code blocks.
 - `skipInlineCode`: boolean (default: true) — Skip inline code spans.
 
@@ -190,7 +194,9 @@ markdownlint-styleguide uses a three-tier confidence system to determine autofix
 Both lists nudge the autofix confidence score that picks a fix's tier:
 boosting pushes a fix toward auto-apply, penalizing demotes it toward review.
 Each matches a flagged token by exact, case-insensitive string (not substring),
-and a word may not appear in both lists.
+and a word may not appear in both lists. Configured `safeWords`, `unsafeWords`,
+`alwaysReview`, and `neverFlag` lists add to the built-in lists rather than
+replacing them; the scalar settings replace their defaults.
 
 - `safeWords` (+0.3): the term is unambiguously code, so apply the fix
   automatically — e.g. tool names like `webpack`.

@@ -24,6 +24,12 @@ The `security` job in `.github/workflows/ci.yml` runs on every push and pull req
 3. For a major version, read the package's migration guide before updating.
 4. Run `npm run validate` and `npm run lint:md`, then commit each group separately as `chore(deps): update <group> to <version>`.
 
+## Overrides and held versions
+
+The `overrides` block in `package.json` lifts vulnerable transitive dependencies to fixed versions when the package that pulls them in has not updated, so `osv-scanner.toml` needs no exceptions for them. The `glob@^10.0.0` entry raises only that range on purpose: Jest's coverage helper `test-exclude` calls glob 7 in a form later versions removed.
+
+`markdownlint-cli2` stays on its 0.22 line. Later releases move to `markdown-it` 15 and `markdownlint` 0.42, which change the token stream every rule reads, so an upgrade needs a full pass over the rules and their tests rather than a version bump.
+
 ## Responding to an alert
 
 1. Open the alert in the Security tab to see the affected package, the vulnerable range, and the first fixed version.

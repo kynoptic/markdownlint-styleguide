@@ -18,6 +18,8 @@ Validation reveals:
 - Edge cases to add to test coverage
 - Patterns for rule improvement
 
+Validation runs SC001, BCE001, BU001, DL001, and NLA001 with markdownlint's built-in rules turned off. Built-in rule findings are upstream's to fix, and including them buried the findings this project can act on. ELI001 and DTC001 are not run.
+
 ## Quick start
 
 ### 1. Create configuration file
@@ -232,6 +234,8 @@ Fix:
 - Authenticate with GitHub (`gh auth login`)
 - Verify repository name format (`owner/repo`)
 - Check access permissions for private repos
+
+A repository name may contain only letters, digits, `.`, `_`, and `-` on each side of the slash. Any other name is rejected before `gh` runs, because the configuration file is found by walking up parent folders and its repository names reach a shell command.
 
 ### No files processed
 

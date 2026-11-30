@@ -148,7 +148,7 @@ CI runs automated vulnerability scanning:
 
 - **`npm audit`** scans production dependencies against the npm advisory database
 - **osv-scanner** cross-references the Open Source Vulnerabilities database
-- Builds fail on high or critical vulnerabilities in production dependencies
+- Builds fail on a high or critical `npm audit` finding in production dependencies, and on any osv-scanner finding in the lockfile, development dependencies included
 - Scan results are archived as artifacts with a retention window
 - Exception policy documented in `SECURITY.md` for temporary waivers
 
@@ -156,11 +156,19 @@ CI runs automated vulnerability scanning:
 
 ## Performance guidance
 
-- `no-dead-internal-links` performs filesystem checks and heading extraction. It caches file existence, content, and extracted headings per run. Cost scales with the number of unique links per file set.
+- `no-dead-internal-links` performs filesystem checks and heading extraction. It caches file existence, file content, extracted headings, and the detected repository root in module-level maps that nothing clears automatically. A command-line run starts fresh each time, but a watch-mode or programmatic caller that lints repeatedly in one process must call the rule module's named export `clearCaches()` before each pass, or a deleted file still counts as existing. Cost scales with the number of unique links per file set.
 - `backtick-code-elements` and `sentence-case-heading` operate in-memory with heuristics.
 - Scope `globs` to documentation folders (e.g., `docs/**`, `guides/**`).
 - Exclude generated paths: `!node_modules/**/*`, `!dist/**/*`, `!build/**/*`.
 - Enable debug output: `DEBUG=markdownlint-styleguide* npx markdownlint-cli2 "**/*.md"`
+
+## Incremental linting
+
+`cachedLint`, exported as `markdownlint-styleguide/cache`, wraps markdownlint's `lint()` and skips files that have not changed since the last run. Caching is off unless the caller passes `cache: { enabled: true }`. Results are stored as JSON in `.markdownlint-cache/`, or in `cache.location` when set.
+
+A file's stored results are reused only when three hashes match: the file's content, the rule set, and the configuration. The configuration hash sorts object keys at every depth, so key order never invalidates the cache and nested values always count. When a file changes, every cached file that links to it, directly or through other files, is linted again, so a renamed heading still surfaces dead anchors elsewhere. A missing, corrupt, or older-format cache is treated as empty, and if linting the changed files throws, `cachedLint` lints every file without the cache.
+
+Known limit: the rule-set hash covers each rule's names, description, and main function source, not the helper modules the rule imports. Delete `.markdownlint-cache/` after upgrading this package so a change confined to a helper takes effect. The [incremental cache decision](adr/adr-011-incremental-lint-cache.md) records the design.
 
 ## Build
 

@@ -6,6 +6,13 @@ Engineering record — refactors, internal tooling, build changes, ADRs, depende
 
 Single-derivation rewrites behind the rule fixes, a withholding SC001 fix guard, stricter commit and PR gates, test tooling fixes, and dev dependency updates.
 
+- **Wrote the reasoning from the pre-relaunch pull requests into the docs.** A sampled audit found about half the archived decisions missing from the docs; each added claim was checked by running the rules on invented examples.
+- **ADR-007: Withhold uncertain autofixes instead of repairing them** — see `docs/adr/adr-007-withhold-uncertain-autofixes.md`
+- **ADR-008: One derivation per decision** — see `docs/adr/adr-008-one-derivation-per-decision.md`
+- **ADR-009: No advisory findings through the violation channel** — see `docs/adr/adr-009-no-advisory-findings.md`
+- **ADR-010: Precision over recall in rule heuristics** — see `docs/adr/adr-010-precision-over-recall.md`
+- **ADR-011: Incremental lint cache** — see `docs/adr/adr-011-incremental-lint-cache.md`
+- **Corrected doc claims that the code contradicted.** Among them: BU001 needs no `linkify`, `linkBase` governs plain relative links, DTC001 reads no numeric dates, and `npm audit` has no waiver file.
 - **Removed Renovate in favor of manual dependency updates.** Its workflow needed a token the re-created repository lacked; GitHub vulnerability alerts and the CI security job now flag vulnerable dependencies.
 - **ADR-006: Manual dependency updates with vulnerability alerts** — see `docs/adr/adr-006-manual-dependency-updates.md`
 - **Batched ESLint, globals, and lint-staged updates into one lockfile regeneration.** One regeneration replaced three conflicting merges, and the security overrides survived byte-identical.
