@@ -90,7 +90,7 @@ Text between a matched pair of straight double quotes is treated as verbatim, so
 
 ## `no-empty-list-items` (ELI001)
 
-Flag list items with no rendered content at any nesting depth, including an item whose only content is HTML comments, since it renders an empty bullet.
+Flag list items with no rendered content at any nesting depth, including an item whose only content is HTML comments, since it renders an empty bullet. The automatic fix deletes a line only when it holds nothing but the empty item's own marker. Other empty items, such as a comment-only item, an item in a list inside a blockquote, or one sharing its line with a parent marker, are reported without a fix.
 
 ## `date-time-consistency` (DTC001)
 
