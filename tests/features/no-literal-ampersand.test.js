@@ -456,6 +456,26 @@ function test() {
         expect(await lintFixes(markdown)).toEqual([[3, false]]);
       });
 
+      test('should skip the quote pre-pass when the document has no ampersand', () => {
+        let tokensRead = false;
+        const params = {
+          name: 'test.md',
+          lines: ['He said "foo', 'bar baz', 'qux" end.'],
+          parsers: {
+            micromark: {
+              get tokens() {
+                tokensRead = true;
+                return [];
+              }
+            }
+          }
+        };
+
+        noLiteralAmpersandRule.function(params, () => {});
+
+        expect(tokensRead).toBe(false);
+      });
+
       // A stray unmatched quote must not reach past its own paragraph.
       test.each([
         ['a blank line', 'He said "foo bar.\n\nCats & dogs.', 3],

@@ -469,11 +469,10 @@ function noLiteralAmpersand(params, onError) {
 
   const lines = params.lines;
   const context = buildLineContext(lines);
-  const quoteContinuationLines = collectQuoteContinuationLines(
-    lines,
-    context,
-    params.parsers?.micromark?.tokens || []
-  );
+  // Only a document with an ampersand can have a fix to withhold.
+  const quoteContinuationLines = lines.some((line) => line.includes('&'))
+    ? collectQuoteContinuationLines(lines, context, params.parsers?.micromark?.tokens || [])
+    : new Set();
 
   for (let i = 0; i < lines.length; i++) {
     const lineNumber = i + 1;
