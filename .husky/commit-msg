@@ -2,3 +2,7 @@
 # Enforce Conventional Commits format and body style
 
 build-tools/quality-checks/check-commit-body.sh "$1"
+
+# Refuse registered private terms in the message, as the pre-commit secret scan
+# does for staged files.
+git secrets --commit_msg_hook -- "$1"

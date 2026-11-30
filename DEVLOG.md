@@ -6,6 +6,8 @@ Engineering record — refactors, internal tooling, build changes, ADRs, depende
 
 Single-derivation rewrites behind the rule fixes, a withholding SC001 fix guard, stricter commit and PR gates, test tooling fixes, and dev dependency updates.
 
+- **The commit-msg hook scans messages for registered private terms.** The pre-commit scan covered staged files only, so a private term could still reach history through a commit message.
+- **`AGENTS.md` forbids copying text from other repos and archives.** Consumer headings and personal notes reached tests and fixtures at least three times; findings are now recorded as their shape with invented examples.
 - **Moved `babel-plugin-istanbul` to `test-exclude` 7, restoring `jest --coverage`.** Version 6 called `minimatch` and glob 7 in forms the security overrides removed; the plugin uses only calls version 7 keeps, though outside its declared range.
 - **Removed the empty `.npmauditrc.json`.** npm reads no such file, so a waiver written there had no effect; `osv-scanner.toml` is the only exception file.
 - **`check-commit-body.sh` rejects a blank line between two body bullets.** `git commit -m` joins each `-m` with a blank line, so a list passed as separate flags passed every bullet check while arriving spaced apart.

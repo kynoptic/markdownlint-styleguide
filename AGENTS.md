@@ -18,3 +18,7 @@ See `docs/rules.md` for the full rule reference and `docs/testing.md` for test s
 ## False positive validation
 
 Always validate rule changes against a consumer repository before merging. Follow the 6-step loop documented in `docs/testing.md#false-positive-validation`.
+
+## Private text
+
+Never copy text from the user's other repositories (including the consumer repositories used for false-positive validation), personal files, or archived pull-request and issue discussions into this repository: not into code, tests, fixtures, docs, commit messages, or pull-request text. Describe the behavior in your own words and invent an example of the same shape, such as `## Working with ACME Data` for a heading with an employer acronym or `Morgan` for a person's name. The pre-commit and commit-msg hooks refuse registered private terms; when one blocks a commit, rewrite the text with invented examples. Never bypass the hooks with `--no-verify`, and never edit the term list.

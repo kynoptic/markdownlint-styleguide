@@ -261,7 +261,9 @@ Use this validation loop to identify and fix false positives when improving rule
    - Proper nouns incorrectly lowercased (English, Civil War)
    - Filenames in headings incorrectly altered (`SKILL.md` → `Skill.md`)
 
-3. **Create failing tests** in `tests/features/false-positive-*.test.js` capturing each issue.
+   Record each finding as its shape, such as "an all-caps employer acronym beside a capitalized word", never as the consumer's text.
+
+3. **Create failing tests** in `tests/features/false-positive-*.test.js` capturing each issue with invented text of the same shape, such as `## Working with ACME Data` or a person named `Morgan`. Never copy the consumer's text into a test, fixture, doc, or commit message.
 
 4. **Fix the rules** by updating the relevant source:
    - `src/rules/shared-constants.js` for new terms in `casingTerms`, `camelCaseExemptions`, or `backtickIgnoredTerms`
@@ -274,9 +276,7 @@ Use this validation loop to identify and fix false positives when improving rule
 
 ### Compare a rule change against `main`
 
-A rule change can pass every test and still damage real documents, because the tests pin chosen examples. Before review, and again after each revision, run the rule from `main` and the rule from the branch over a read-only copy of each consumer repository, with only that rule enabled and the consumer's own configuration for it. Compare both the reports and the `--fix` output line by line. When counting report lines, match file paths that contain spaces, such as `^.+\.md:[0-9]+`; a pattern that stops at the first space undercounts.
-
-Write tests and examples from invented text of the same shape, such as `## Working with ACME Data` or a person named `Morgan`, never from the consumer's documents.
+A rule change can pass every test and still damage real documents, because the tests pin chosen examples. Before review, and again after each revision, run the rule from `main` and the rule from the branch over a read-only copy of each consumer repository, with only that rule enabled and the consumer's own configuration for it. Compare both the reports and the `--fix` output line by line. When counting report lines, match file paths that contain spaces, such as `^.+\.md:[0-9]+`; a pattern that stops at the first space undercounts. Report differences as counts and shapes, as in the loop above.
 
 `tests/features/fp-regression-corpus.test.js` keeps one entry per false-positive class found this way. Each entry pairs a fixture that must report nothing with a true positive of the same class that must still be reported, so a fix cannot pass by muting the rule.
 
