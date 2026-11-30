@@ -4,9 +4,11 @@ User-facing changes — new capabilities, behavior changes, fixes that affected 
 
 ## [Unreleased]
 
-Fixes to the SC001, DL001, DTC001, ELI001, and NLA001 rules, with SC001 and NLA001 autofixes that withhold a fix rather than damage text.
+Fixes to the SC001, DL001, DTC001, ELI001, and NLA001 rules, with SC001 and NLA001 autofixes that withhold a fix rather than damage text, and `mdsg init` configs that load the chosen preset.
 
 ### Added
+
+- **Flat basic and strict presets join the recommended one.** `basic-markdownlint.jsonc` and `strict-markdownlint.jsonc` hold each preset's rules in the form markdownlint's `extends` reads, and both are package exports.
 
 - **The NLA001 rule ignores ampersands inside straight double quotes.** Quotes pair in order of appearance, so an ampersand after one stray quote is still reported; typographic quotes create no exemption.
 
@@ -18,6 +20,7 @@ Fixes to the SC001, DL001, DTC001, ELI001, and NLA001 rules, with SC001 and NLA0
 
 ### Fixed
 
+- **Configs written by `mdsg init` now load the chosen preset.** The CLI templates extended `<level>-config.jsonc`, whose rules sit under a nested `config` key that `extends` ignores, so markdownlint ran its defaults, such as line length at 80 columns. The templates now extend `<level>-markdownlint.jsonc`, and `mdsg init --upgrade` repoints an old reference at the flat file of the same level.
 - **The SC001 rule `--fix` keeps words the check accepts.** Possessives such as `VPN's`, the pronoun `I`, and a capitalized word after a heading's colon or dash are no longer lowercased.
 
 - **The ELI001 rule no longer treats block or nested-list content as empty.** This covers `1. 1. Some text` and items holding a heading, blockquote, code block, HTML block, or table. `--fix`, which deleted block items, now removes only a bare marker line.
@@ -31,6 +34,7 @@ Fixes to the SC001, DL001, DTC001, ELI001, and NLA001 rules, with SC001 and NLA0
 
 ### Migration
 
+- **Repoint configs that extend a `*-config.jsonc` preset.** Run `npx mdsg init --cli --upgrade --preset <level>`, or change `config.extends` to the matching `*-markdownlint.jsonc` file by hand. Findings change once the preset applies: line-length errors stop, and preset styles such as dash list markers start reporting.
 - **Update links written against DL001's old anchor forms.** Collapsed, edge-trimmed, and `#foo-` anchors now report as dead; use the form GitHub renders. A heading inside a code block still counts as a link target.
 
 ---

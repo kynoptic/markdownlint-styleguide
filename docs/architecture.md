@@ -175,5 +175,5 @@ Known limit: the rule-set hash covers each rule's names, description, and main f
 The project ships native ES modules without a build step:
 
 - Source distributes directly from `src/`; there is no transpilation
-- The package `files` field includes `src/`, `scripts/`, and `recommended-config.jsonc`
+- The package `files` field includes `src/`, the CLI scripts, `templates/`, and both forms of every preset
 - Pre-commit hooks run linting and tests before each commit

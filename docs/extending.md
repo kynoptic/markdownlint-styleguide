@@ -115,8 +115,8 @@ Add your own rule next to the built-ins. With `markdownlint-cli2`, extend a pres
 ```jsonc
 // .markdownlint-cli2.jsonc
 {
-  "config": { "extends": "markdownlint-styleguide/recommended-config.jsonc" },
-  "customRules": ["./my-rules/no-todo-comments.js"]
+  "config": { "extends": "markdownlint-styleguide/recommended-markdownlint.jsonc" },
+  "customRules": ["markdownlint-styleguide", "./my-rules/no-todo-comments.js"]
 }
 ```
 
@@ -161,7 +161,7 @@ Add a new rule to the project:
 
 1. Create the rule file in `src/rules/`
 2. Import it in `src/index.js` and add it to the exported array
-3. Enable it in the appropriate preset config files (`basic-config.jsonc`, `recommended-config.jsonc`, `strict-config.jsonc`)
+3. Enable it in the appropriate presets, in both forms of each: `<level>-config.jsonc` and the flat `<level>-markdownlint.jsonc` (a test fails when a pair differs)
 
 External rules do not need registration here. Pass them to `markdownlint` via `customRules` in your own configuration.
 

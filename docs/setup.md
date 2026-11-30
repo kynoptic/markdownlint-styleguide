@@ -5,9 +5,11 @@ Apply `markdownlint-styleguide` rules in another repo using `markdownlint-cli2`.
 ## Quick start
 
 ```bash
-npm install -D github:kynoptic/markdownlint-styleguide markdownlint-cli2
+npm install -D github:kynoptic/markdownlint-styleguide#<tag> markdownlint-cli2
 npx mdsg init --preset recommended --all
 ```
+
+Replace `<tag>` with a [release tag](https://github.com/kynoptic/markdownlint-styleguide/tags). Without a tag, every install pulls whatever `main` holds that day.
 
 This configures the CLI, VS Code integration, CI workflow, npm scripts, and pre-commit hooks.
 
@@ -29,8 +31,9 @@ Disable a rule:
 
 ```jsonc
 {
+  "customRules": ["markdownlint-styleguide"],
   "config": {
-    "extends": "markdownlint-styleguide/basic-config.jsonc",
+    "extends": "markdownlint-styleguide/basic-markdownlint.jsonc",
     "no-literal-ampersand": false
   }
 }
@@ -40,8 +43,9 @@ Add special terms for headings:
 
 ```jsonc
 {
+  "customRules": ["markdownlint-styleguide"],
   "config": {
-    "extends": "markdownlint-styleguide/basic-config.jsonc",
+    "extends": "markdownlint-styleguide/basic-markdownlint.jsonc",
     "sentence-case-heading": {
       "properNouns": ["GitHub", "JavaScript", "TypeScript"]
     }
@@ -73,13 +77,14 @@ flowchart TD
 
 ### Option A: GitHub dependency (recommended)
 
-- Install: `npm i -D github:kynoptic/markdownlint-styleguide#v4.0.1 markdownlint-cli2`
+- Install a [release tag](https://github.com/kynoptic/markdownlint-styleguide/tags): `npm i -D github:kynoptic/markdownlint-styleguide#<tag> markdownlint-cli2`
   - Or pin a commit: `npm i -D github:kynoptic/markdownlint-styleguide#<commit-sha> markdownlint-cli2`
 - Configure `.markdownlint-cli2.jsonc`:
 
   ```jsonc
   {
-    "config": { "extends": "markdownlint-styleguide/basic-config.jsonc" },
+    "customRules": ["markdownlint-styleguide"],
+    "config": { "extends": "markdownlint-styleguide/basic-markdownlint.jsonc" },
     "globs": ["**/*.md", "!node_modules/**/*", "!dist/**/*"]
   }
   ```
@@ -94,7 +99,7 @@ flowchart TD
   ```jsonc
   {
     "customRules": ["./tools/markdownlint-styleguide/src/index.js"],
-    "config": { "extends": "./tools/markdownlint-styleguide/basic-config.jsonc" },
+    "config": { "extends": "./tools/markdownlint-styleguide/basic-markdownlint.jsonc" },
     "globs": ["**/*.md", "!node_modules/**/*", "!dist/**/*"]
   }
   ```
@@ -231,6 +236,10 @@ Confirm that `markdownlint-styleguide` is installed (`npm list markdownlint-styl
 ### No violations but expected rules
 
 Confirm `.markdownlint-cli2.jsonc` extends the preset (Option A/C) or points to the submodule paths (Option B). Test with: `npx markdownlint-cli2 README.md`.
+
+### Preset settings ignored, default rules running
+
+`MD013` line-length errors at 80 columns mean markdownlint is running its defaults instead of the preset. Check that `config.extends` names a `*-markdownlint.jsonc` file. The `*-config.jsonc` files keep their rules under a nested `config` key, which `extends` does not read. `npx mdsg init --cli --upgrade --preset <level>` repoints a `*-config.jsonc` reference to the `*-markdownlint.jsonc` file of the same level and keeps your overrides.
 
 ### VS Code extension not loading rules
 

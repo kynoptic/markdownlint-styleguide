@@ -4,7 +4,8 @@ Getting started (most users)
 
 ```jsonc
 {
-  "config": { "extends": "markdownlint-styleguide/basic-config.jsonc" }
+  "customRules": ["markdownlint-styleguide"],
+  "config": { "extends": "markdownlint-styleguide/basic-markdownlint.jsonc" }
 }
 ```
 
@@ -28,15 +29,21 @@ Presets differ in custom rule coverage and standard rule relaxations:
 | `MD036` emphasis as heading | on | off | on |
 | `MD060` table-column-style | `any` | **`compact`** | `any` |
 
-- **Basic** (`basic-config.jsonc`) — high-signal custom rules only
-- **Recommended** (`recommended-config.jsonc`) — all custom rules, pragmatic relaxations for real-world docs
-- **Strict** (`strict-config.jsonc`) — all custom rules, only `MD013` relaxed
+- **Basic** (`basic-markdownlint.jsonc`) — high-signal custom rules only
+- **Recommended** (`recommended-markdownlint.jsonc`) — all custom rules, pragmatic relaxations for real-world docs
+- **Strict** (`strict-markdownlint.jsonc`) — all custom rules, only `MD013` relaxed
+
+Each preset ships in two forms with identical rules:
+
+- `<level>-markdownlint.jsonc` holds the rules flat, the form markdownlint's `extends` reads. Point `config.extends` at this file.
+- `<level>-config.jsonc` holds the same rules in the `.markdownlint-cli2.jsonc` layout, nested under a `config` key. `extends` does not read that key, so a config that extends this file runs markdownlint's default rules instead of the preset.
 
 Example
 
 ```jsonc
 {
-  "config": { "extends": "markdownlint-styleguide/recommended-config.jsonc" }
+  "customRules": ["markdownlint-styleguide"],
+  "config": { "extends": "markdownlint-styleguide/recommended-markdownlint.jsonc" }
 }
 ```
 
@@ -44,10 +51,10 @@ Templates
 
 Bootstrap starters in `templates/` for new consumer repos:
 
-- `markdownlint-cli2-*.jsonc` — for CLI usage (CI pipelines, pre-commit hooks). Uses `extends` to inherit from the corresponding preset.
+- `markdownlint-cli2-*.jsonc` — for CLI usage (CI pipelines, pre-commit hooks). Uses `extends` to inherit from the corresponding flat preset.
 - `vscode-settings-*.jsonc` — for the VS Code markdownlint extension (different config shape)
 
-CLI templates use `extends` to inherit all rules from the preset. They also include `"gitignore": true` so markdownlint-cli2 skips `node_modules` and any other paths listed in `.gitignore` by default. Distribution creates these once via `skipIfExists` and never overwrites them, so repo-specific overrides are preserved.
+CLI templates use `extends` to inherit all rules from the flat `<level>-markdownlint.jsonc` preset. They also include `"gitignore": true` so markdownlint-cli2 skips `node_modules` and any other paths listed in `.gitignore` by default. Distribution creates these once via `skipIfExists` and never overwrites them, so repo-specific overrides are preserved.
 
 ## Consumer repo setup
 
@@ -57,7 +64,7 @@ A consumer repo's `.markdownlint-cli2.jsonc` should extend the preset and add on
 {
   "customRules": ["markdownlint-styleguide"],
   "config": {
-    "extends": "markdownlint-styleguide/recommended-config.jsonc",
+    "extends": "markdownlint-styleguide/recommended-markdownlint.jsonc",
     // Repo-specific overrides below
     "sentence-case-heading": {
       "acronyms": ["SSO", "OIDC"],
@@ -74,7 +81,7 @@ When the preset is updated upstream, every consumer automatically inherits the n
   "ignores": ["vendor/**", "third_party/**"],
   "customRules": ["markdownlint-styleguide"],
   "config": {
-    "extends": "markdownlint-styleguide/recommended-config.jsonc"
+    "extends": "markdownlint-styleguide/recommended-markdownlint.jsonc"
   }
 }
 ```
@@ -178,7 +185,7 @@ markdownlint-styleguide uses a three-tier confidence system to determine autofix
 ```jsonc
 {
   "config": {
-    "extends": "markdownlint-styleguide/recommended-config.jsonc",
+    "extends": "markdownlint-styleguide/recommended-markdownlint.jsonc",
     "sentence-case-heading": {
       "autofixSafety": {
         "confidenceThreshold": 0.8,
@@ -242,7 +249,7 @@ Extend a preset and override specific rules:
 ```jsonc
 {
   "config": {
-    "extends": "markdownlint-styleguide/recommended-config.jsonc",
+    "extends": "markdownlint-styleguide/recommended-markdownlint.jsonc",
     "sentence-case-heading": {
       "acronyms": ["SSO"],
       "properNouns": ["GraphQL", "OAuth"]

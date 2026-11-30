@@ -60,7 +60,7 @@ Three presets are available: `basic`, `recommended`, and `strict`. Override indi
 ```jsonc
 {
   "config": {
-    "extends": "markdownlint-styleguide/recommended-config.jsonc",
+    "extends": "markdownlint-styleguide/recommended-markdownlint.jsonc",
     "no-literal-ampersand": false
   }
 }

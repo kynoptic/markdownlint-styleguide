@@ -250,9 +250,23 @@ function deepMerge(target, source, path = '') {
   return { result, added };
 }
 
+// A `*-config.jsonc` preset nests its rules under `config`, which markdownlint's
+// `extends` never reads, so a config extending one silently runs default rules.
+const NESTED_PRESET_EXTENDS = /(^|\/)markdownlint-styleguide\/(basic|recommended|strict)-config\.jsonc$/;
+
+function repairPresetExtends(existing) {
+  const current = existing.config && existing.config.extends;
+  if (typeof current !== 'string' || !NESTED_PRESET_EXTENDS.test(current)) {
+    return null;
+  }
+  const repaired = current.replace(/-config\.jsonc$/, '-markdownlint.jsonc');
+  existing.config.extends = repaired;
+  return { from: current, to: repaired };
+}
+
 function upgradeConfig(existingPath, templateContent) {
   if (!fs.existsSync(existingPath)) {
-    return { content: templateContent, added: [], isNew: true };
+    return { content: templateContent, added: [], repaired: null, isNew: true };
   }
 
   try {
@@ -260,15 +274,16 @@ function upgradeConfig(existingPath, templateContent) {
     const existing = jsonc.parse(existingText);
     const template = jsonc.parse(templateContent);
 
+    const repaired = repairPresetExtends(existing);
     const { result, added } = deepMerge(existing, template);
 
     // Format the output
     const content = JSON.stringify(result, null, 2);
 
-    return { content, added, isNew: false };
+    return { content, added, repaired, isNew: false };
   } catch (e) {
     log(`  Warning: Could not parse existing config: ${e.message}`, 'yellow');
-    return { content: templateContent, added: [], isNew: true };
+    return { content: templateContent, added: [], repaired: null, isNew: true };
   }
 }
 
@@ -580,14 +595,24 @@ async function init() {
       log('\n⬆️  Upgrading markdownlint-cli2 config...', 'cyan');
       const upgrade = upgradeConfig(cliConfig, cliTemplate);
 
-      if (upgrade.added.length > 0) {
+      if (upgrade.added.length > 0 || upgrade.repaired) {
         if (opts.dryRun) {
-          log(`  [DRY RUN] Would add ${upgrade.added.length} new option(s)`, 'blue');
-          log(`  New options: ${upgrade.added.join(', ')}`, 'blue');
+          if (upgrade.repaired) {
+            log(`  [DRY RUN] Would repoint extends: ${upgrade.repaired.from} -> ${upgrade.repaired.to}`, 'blue');
+          }
+          if (upgrade.added.length > 0) {
+            log(`  [DRY RUN] Would add ${upgrade.added.length} new option(s)`, 'blue');
+            log(`  New options: ${upgrade.added.join(', ')}`, 'blue');
+          }
         } else {
           fs.writeFileSync(cliConfig, upgrade.content, 'utf8');
           log(`  Upgraded: ${cliConfig}`, 'green');
-          log(`  Added ${upgrade.added.length} new option(s): ${upgrade.added.join(', ')}`, 'green');
+          if (upgrade.repaired) {
+            log(`  Repointed extends: ${upgrade.repaired.from} -> ${upgrade.repaired.to}`, 'green');
+          }
+          if (upgrade.added.length > 0) {
+            log(`  Added ${upgrade.added.length} new option(s): ${upgrade.added.join(', ')}`, 'green');
+          }
         }
         filesCreated++;
       } else {

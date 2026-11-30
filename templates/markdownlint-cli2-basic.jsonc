@@ -6,7 +6,7 @@
     "markdownlint-styleguide"
   ],
   "config": {
-    "extends": "markdownlint-styleguide/basic-config.jsonc"
+    "extends": "markdownlint-styleguide/basic-markdownlint.jsonc"
     // Add repo-specific overrides below this line
   }
 }

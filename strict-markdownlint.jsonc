@@ -1,0 +1,21 @@
+{
+  // Flat markdownlint config — use with `config.extends` in .markdownlint-cli2.jsonc.
+  // This is the markdownlint-format equivalent of strict-config.jsonc.
+  // Keep core rules strict, but line length is universally ignored
+  "default": true,
+  "MD013": false, // line-length
+  "MD004": { "style": "dash" },
+  "MD029": { "style": "one" },
+
+  // Enable all custom rules
+  "sentence-case-heading": true,
+  "backtick-code-elements": true,
+  "no-bare-url": true,
+  "no-dead-internal-links": true,
+  "no-literal-ampersand": true,
+  "no-empty-list-items": true,
+  "date-time-consistency": {
+    "timezone": "America/New_York",
+    "defaultYear": null
+  }
+}

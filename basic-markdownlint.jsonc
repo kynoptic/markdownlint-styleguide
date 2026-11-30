@@ -1,0 +1,17 @@
+{
+  // Flat markdownlint config — use with `config.extends` in .markdownlint-cli2.jsonc.
+  // This is the markdownlint-format equivalent of basic-config.jsonc.
+  // Core markdownlint defaults with a few relaxed rules
+  "default": true,
+  "MD013": false, // line-length
+  "MD041": false, // first-line-h1
+  "MD004": { "style": "dash" },
+  "MD029": { "style": "one" },
+
+  // Enable a small, high-signal set of custom rules
+  "sentence-case-heading": true,
+  "backtick-code-elements": true,
+
+  // Off by default; opt in via recommended/strict presets
+  "date-time-consistency": false
+}

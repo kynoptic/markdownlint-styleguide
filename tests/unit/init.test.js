@@ -131,8 +131,7 @@ describe('init.cjs', () => {
 
       const content = fs.readFileSync(cliConfig, 'utf8');
       expect(content).toContain('Basic configuration');
-      expect(content).toContain('extends');
-      expect(content).toContain('basic-config.jsonc');
+      expect(parseJsonc(content).config.extends).toBe('markdownlint-styleguide/basic-markdownlint.jsonc');
     });
 
     it('should create CLI config with recommended preset', () => {
@@ -145,8 +144,7 @@ describe('init.cjs', () => {
 
       const content = fs.readFileSync(cliConfig, 'utf8');
       expect(content).toContain('Recommended configuration');
-      expect(content).toContain('extends');
-      expect(content).toContain('recommended-config.jsonc');
+      expect(parseJsonc(content).config.extends).toBe('markdownlint-styleguide/recommended-markdownlint.jsonc');
     });
 
     it('should create CLI config with strict preset', () => {
@@ -159,8 +157,7 @@ describe('init.cjs', () => {
 
       const content = fs.readFileSync(cliConfig, 'utf8');
       expect(content).toContain('Strict configuration');
-      expect(content).toContain('extends');
-      expect(content).toContain('strict-config.jsonc');
+      expect(parseJsonc(content).config.extends).toBe('markdownlint-styleguide/strict-markdownlint.jsonc');
     });
   });
 
@@ -373,7 +370,69 @@ describe('init.cjs', () => {
       expect(updatedConfig.config['sentence-case-heading'].specialTerms).toContain('AnotherTerm');
 
       // Should add extends from the preset template
-      expect(updatedConfig.config.extends).toContain('recommended-config.jsonc');
+      expect(updatedConfig.config.extends).toBe('markdownlint-styleguide/recommended-markdownlint.jsonc');
+    });
+
+    it('should repoint a nested-preset extends at the flat preset of the same level', () => {
+      fs.writeFileSync(
+        path.join(tempDir, '.markdownlint-cli2.jsonc'),
+        JSON.stringify({
+          customRules: ['markdownlint-styleguide'],
+          config: { extends: 'markdownlint-styleguide/basic-config.jsonc' }
+        }, null, 2),
+        'utf8'
+      );
+
+      const output = execSync('node ' + scriptPath + ' --preset recommended --cli --upgrade', {
+        encoding: 'utf8',
+        cwd: tempDir,
+      });
+
+      const updatedConfig = parseJsonc(
+        fs.readFileSync(path.join(tempDir, '.markdownlint-cli2.jsonc'), 'utf8')
+      );
+      expect(updatedConfig.config.extends).toBe('markdownlint-styleguide/basic-markdownlint.jsonc');
+      expect(output).toContain('basic-markdownlint.jsonc');
+    });
+
+    it('should repoint a submodule-path nested-preset extends at the flat preset', () => {
+      fs.writeFileSync(
+        path.join(tempDir, '.markdownlint-cli2.jsonc'),
+        JSON.stringify({
+          config: { extends: './tools/markdownlint-styleguide/strict-config.jsonc' }
+        }, null, 2),
+        'utf8'
+      );
+
+      execSync('node ' + scriptPath + ' --preset strict --cli --upgrade', {
+        encoding: 'utf8',
+        cwd: tempDir,
+      });
+
+      const updatedConfig = parseJsonc(
+        fs.readFileSync(path.join(tempDir, '.markdownlint-cli2.jsonc'), 'utf8')
+      );
+      expect(updatedConfig.config.extends).toBe('./tools/markdownlint-styleguide/strict-markdownlint.jsonc');
+    });
+
+    it('should keep an extends that names some other file', () => {
+      fs.writeFileSync(
+        path.join(tempDir, '.markdownlint-cli2.jsonc'),
+        JSON.stringify({
+          config: { extends: './shared/team-config.jsonc' }
+        }, null, 2),
+        'utf8'
+      );
+
+      execSync('node ' + scriptPath + ' --preset recommended --cli --upgrade', {
+        encoding: 'utf8',
+        cwd: tempDir,
+      });
+
+      const updatedConfig = parseJsonc(
+        fs.readFileSync(path.join(tempDir, '.markdownlint-cli2.jsonc'), 'utf8')
+      );
+      expect(updatedConfig.config.extends).toBe('./shared/team-config.jsonc');
     });
 
     it('should add new scripts without overwriting existing ones', () => {

@@ -23,7 +23,9 @@
     "./recommended-config.jsonc": "./recommended-config.jsonc",
     "./recommended-markdownlint.jsonc": "./recommended-markdownlint.jsonc",
     "./basic-config.jsonc": "./basic-config.jsonc",
-    "./strict-config.jsonc": "./strict-config.jsonc"
+    "./basic-markdownlint.jsonc": "./basic-markdownlint.jsonc",
+    "./strict-config.jsonc": "./strict-config.jsonc",
+    "./strict-markdownlint.jsonc": "./strict-markdownlint.jsonc"
   },
   "bin": {
     "mdsg": "./scripts/cli.cjs"
@@ -38,7 +40,9 @@
     "recommended-config.jsonc",
     "recommended-markdownlint.jsonc",
     "basic-config.jsonc",
-    "strict-config.jsonc"
+    "basic-markdownlint.jsonc",
+    "strict-config.jsonc",
+    "strict-markdownlint.jsonc"
   ],
   "type": "module",
   "scripts": {
