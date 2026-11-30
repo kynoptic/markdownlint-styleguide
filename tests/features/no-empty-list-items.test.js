@@ -192,6 +192,15 @@ describe("no-empty-list-items rule with block content", () => {
     expect(await lintString(text)).toEqual([]);
   });
 
+  test.each([
+    ["an empty blockquote", "- >\n"],
+    ["an empty ATX heading", "- #\n"],
+    ["an empty fenced code block", "- ```\n  ```\n"],
+  ])("should flag an item when its content is %s", async (_name, text) => {
+    const violations = await lintString(text);
+    expect(violations.map((v) => v.lineNumber)).toEqual([1]);
+  });
+
   test("should not flag an item when a blockquote follows a blank first line", async () => {
     expect(await lintString("-\n  > a quoted line\n")).toEqual([]);
   });

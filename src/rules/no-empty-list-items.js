@@ -18,11 +18,12 @@ const HTML_COMMENT_PATTERN = /<!--[\s\S]*?(?:-->|$)/g;
  * Reports whether a token carries rendered list item content.
  *
  * Any block that renders something counts: a paragraph, blockquote, code
- * block, table, heading, thematic break, HTML block, and so on. Two cases do
- * not. An HTML block holding only comments renders an empty bullet, so a
- * comment-only item such as "- <!-- note -->" counts as empty. A nested list
- * only counts when one of its own items carries content, so "1. 1." (an empty
- * inner marker) stays empty however deep the nesting goes.
+ * block, table, heading, thematic break, HTML block, and so on. A block whose
+ * only text is its own syntax does not. An HTML block holding only comments
+ * renders an empty bullet, so a comment-only item such as "- <!-- note -->"
+ * counts as empty, as do a bare "- >", "- #", or an empty fenced code block.
+ * A nested list only counts when one of its own items carries content, so
+ * "1. 1." (an empty inner marker) stays empty however deep the nesting goes.
  * @param {object} token - Micromark token that follows a list item marker
  * @returns {boolean} True when the token carries content
  */
@@ -36,6 +37,20 @@ function carriesContent(token) {
   }
   if (token.type === "htmlFlow") {
     return token.text.replace(HTML_COMMENT_PATTERN, "").trim() !== "";
+  }
+  // The ">", "#", and fence characters are syntax, so test what the construct
+  // holds rather than its raw text.
+  const children = token.children || [];
+  if (token.type === "blockQuote") {
+    return children.some((child) => carriesContent(child));
+  }
+  if (token.type === "atxHeading") {
+    return children.some((child) => child.type === "atxHeadingText");
+  }
+  if (token.type === "codeFenced") {
+    return children.some(
+      (child) => child.type === "codeFlowValue" && child.text.trim() !== "",
+    );
   }
   // Indent, line endings, and blank lines are whitespace and render nothing.
   return token.text.trim() !== "";
