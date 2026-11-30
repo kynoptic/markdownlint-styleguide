@@ -91,7 +91,7 @@ ${colors.yellow}Options:${colors.reset}
   --preset <level>    Preset level: basic, recommended, or strict (default: interactive)
   --vscode           Only configure VS Code settings
   --cli              Only configure markdownlint-cli2
-  --github-action    Add GitHub Actions workflow for CI
+  --github-action    Add a CI workflow (.gitea/workflows if that folder exists, else .github/workflows)
   --scripts          Add npm scripts (lint:md, lint:md:fix) to package.json
   --hooks            Configure lint-staged for pre-commit hooks
   --all              Enable all optional features (github-action, scripts, hooks)
@@ -366,7 +366,15 @@ jobs:
 }
 
 function configureGitHubAction(projectRoot, force, dryRun) {
-  const workflowPath = path.join(projectRoot, '.github', 'workflows', 'markdown-lint.yml');
+  // Gitea Actions reads only .gitea/workflows when that folder exists, so a
+  // workflow written to .github/workflows beside it would never run.
+  const giteaWorkflows = path.join(projectRoot, '.gitea', 'workflows');
+  const useGitea = fs.existsSync(giteaWorkflows) && fs.statSync(giteaWorkflows).isDirectory();
+  log(`\n🚀 Configuring ${useGitea ? 'Gitea' : 'GitHub'} Actions...`, 'cyan');
+
+  const workflowPath = useGitea
+    ? path.join(giteaWorkflows, 'markdown-lint.yml')
+    : path.join(projectRoot, '.github', 'workflows', 'markdown-lint.yml');
 
   if (fs.existsSync(workflowPath) && !force) {
     log(`  File exists, skipping (use --force to overwrite): ${workflowPath}`, 'yellow');
@@ -651,7 +659,6 @@ async function init() {
 
   // Configure GitHub Actions workflow
   if (opts.githubAction) {
-    log('\n🚀 Configuring GitHub Actions...', 'cyan');
     if (configureGitHubAction(projectRoot, opts.force, opts.dryRun)) {
       filesCreated++;
     } else {

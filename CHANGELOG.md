@@ -21,6 +21,7 @@ Fixes to the SC001, DL001, DTC001, ELI001, and NLA001 rules, with SC001 and NLA0
 ### Fixed
 
 - **Configs written by `mdsg init` now load the chosen preset.** The CLI templates extended `<level>-config.jsonc`, whose rules sit under a nested `config` key that `extends` ignores, so markdownlint ran its defaults, such as line length at 80 columns. The templates now extend `<level>-markdownlint.jsonc`, and `mdsg init --upgrade` repoints an old reference at the flat file of the same level.
+- **The `--github-action` workflow now lands where the CI server reads it.** When the repo has a `.gitea/workflows/` folder, `mdsg init` writes the workflow there, because Gitea Actions skips `.github/workflows/` in that case.
 - **The SC001 rule `--fix` keeps words the check accepts.** Possessives such as `VPN's`, the pronoun `I`, and a capitalized word after a heading's colon or dash are no longer lowercased.
 
 - **The ELI001 rule no longer treats block or nested-list content as empty.** This covers `1. 1. Some text` and items holding a heading, blockquote, code block, HTML block, or table. `--fix`, which deleted block items, now removes only a bare marker line.

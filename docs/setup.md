@@ -11,7 +11,7 @@ npx mdsg init --preset recommended --all
 
 Replace `<tag>` with a [release tag](https://github.com/kynoptic/markdownlint-styleguide/tags). Without a tag, every install pulls whatever `main` holds that day.
 
-This configures the CLI, VS Code integration, CI workflow, npm scripts, and pre-commit hooks.
+This configures the CLI, VS Code integration, CI workflow, npm scripts, and pre-commit hooks. The CI workflow goes in `.gitea/workflows/` when the repo has that folder, because Gitea Actions then skips `.github/workflows/`; otherwise it goes in `.github/workflows/`.
 
 ```bash
 npm run lint:md          # check for issues

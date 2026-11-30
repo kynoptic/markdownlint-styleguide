@@ -612,6 +612,35 @@ describe('init.cjs', () => {
       const content = fs.readFileSync(workflowPath, 'utf8');
       expect(content).toContain('markdownlint');
       expect(content).toContain('npm');
+      expect(fs.existsSync(path.join(tempDir, '.gitea'))).toBe(false);
+    });
+
+    it('should write the workflow to .gitea/workflows when that folder exists', () => {
+      // Gitea Actions skips .github/workflows whenever .gitea/workflows exists.
+      fs.mkdirSync(path.join(tempDir, '.gitea', 'workflows'), { recursive: true });
+
+      const output = execSync('node ' + scriptPath + ' --preset recommended --github-action', {
+        encoding: 'utf8',
+        cwd: tempDir,
+      });
+
+      const giteaPath = path.join(tempDir, '.gitea', 'workflows', 'markdown-lint.yml');
+      expect(fs.existsSync(giteaPath)).toBe(true);
+      expect(fs.readFileSync(giteaPath, 'utf8')).toContain('markdownlint-cli2');
+      expect(fs.existsSync(path.join(tempDir, '.github', 'workflows', 'markdown-lint.yml'))).toBe(false);
+      expect(output).toContain('Gitea Actions');
+    });
+
+    it('should write the workflow to .github/workflows when .gitea has no workflows folder', () => {
+      fs.mkdirSync(path.join(tempDir, '.gitea', 'ISSUE_TEMPLATE'), { recursive: true });
+
+      execSync('node ' + scriptPath + ' --preset recommended --github-action', {
+        encoding: 'utf8',
+        cwd: tempDir,
+      });
+
+      expect(fs.existsSync(path.join(tempDir, '.github', 'workflows', 'markdown-lint.yml'))).toBe(true);
+      expect(fs.existsSync(path.join(tempDir, '.gitea', 'workflows'))).toBe(false);
     });
 
     it('should not overwrite existing workflow without --force', () => {
