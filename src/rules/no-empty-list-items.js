@@ -62,6 +62,32 @@ function itemCarriesContent(children, prefixIndex) {
 }
 
 /**
+ * Reports whether deleting the item's line is a safe fix. It is only when the
+ * line holds nothing but the item's own marker and every token the item owns
+ * is whitespace. Otherwise the line also holds a parent marker ("- -") or the
+ * item owns text on other lines (a multiline comment), and deleting the line
+ * would drop the parent or expose the rest, so the item is reported unfixed.
+ * @param {string} line - Source line holding the item's marker
+ * @param {object[]} children - Child tokens of a list
+ * @param {number} prefixIndex - Index of the item's listItemPrefix
+ * @returns {boolean} True when the whole line can be deleted
+ */
+function isLineDeletable(line, children, prefixIndex) {
+  if (line.trim() !== children[prefixIndex].text.trim()) {
+    return false;
+  }
+  for (let i = prefixIndex + 1; i < children.length; i++) {
+    if (children[i].type === "listItemPrefix") {
+      break;
+    }
+    if (children[i].text.trim() !== "") {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
  * Reports whether any item of a list carries content.
  * @param {object} list - Micromark list token
  * @returns {boolean} True when at least one item carries content
@@ -102,13 +128,14 @@ function noEmptyListItems(params, onError) {
             return;
           }
           reportedLines.add(lineNumber);
+          const line = params.lines[lineNumber - 1];
           onError({
             lineNumber,
             detail: "Empty list item found",
-            context: params.lines[lineNumber - 1].trim(),
-            fixInfo: {
-              deleteCount: -1,
-            },
+            context: line.trim(),
+            fixInfo: isLineDeletable(line, children, i)
+              ? { deleteCount: -1 }
+              : undefined,
           });
         });
       }

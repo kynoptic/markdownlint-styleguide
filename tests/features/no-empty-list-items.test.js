@@ -1,6 +1,7 @@
 import path from "path";
 import { fileURLToPath } from "url";
 import { describe, test, expect, beforeAll } from "@jest/globals";
+import { applyFixes } from "markdownlint";
 import { lint } from "markdownlint/promise";
 import noEmptyListItems from "../../src/rules/no-empty-list-items.js";
 import { parseFixture } from "../utils/fixture.js";
@@ -48,10 +49,12 @@ describe("no-empty-list-items rule", () => {
     }
   });
 
-  test("provides fixInfo to delete the empty list item line", () => {
+  test("should omit fixInfo when the empty item's line also holds a comment", () => {
+    // Every fixture violation line carries a "<!-- ❌ -->" marker, so deleting
+    // the line would delete more than the item's own marker.
+    expect(violations[fixturePath].length).toBeGreaterThan(0);
     for (const violation of violations[fixturePath]) {
-      expect(violation.fixInfo).toBeDefined();
-      expect(violation.fixInfo.deleteCount).toBe(-1);
+      expect(violation.fixInfo).toBeNull();
     }
   });
 });
@@ -213,5 +216,53 @@ describe("no-empty-list-items rule with nested lists", () => {
   test("should flag an empty item when it sits in a list inside a blockquote", async () => {
     const violations = await lintString("> - \n> - x\n");
     expect(violations.map((v) => v.lineNumber)).toEqual([1]);
+  });
+});
+
+/**
+ * Lint a string with only this rule enabled and apply the rule's fixes.
+ * @param {string} text - Markdown to lint
+ * @returns {Promise<string>} The document after applyFixes
+ */
+async function fixString(text) {
+  return applyFixes(text, await lintString(text));
+}
+
+describe("no-empty-list-items rule autofix", () => {
+  test("should delete the line when it holds only the empty item's marker", async () => {
+    expect(await fixString("- a\n-\n- b\n")).toBe("- a\n- b\n");
+  });
+
+  test("should delete the line when an empty marker-only item sits in a sublist", async () => {
+    expect(await fixString("- outer\n  - inner\n  -\n")).toBe("- outer\n  - inner\n");
+  });
+
+  test("should keep the parent marker when an empty nested item shares its line", async () => {
+    const text = "- -\n  - keep\n";
+    const violations = await lintString(text);
+    expect(violations.map((v) => v.lineNumber)).toEqual([1]);
+    expect(violations[0].fixInfo).toBeNull();
+    expect(applyFixes(text, violations)).toBe(text);
+  });
+
+  test("should keep a multiline comment when its nested item is reported", async () => {
+    const text = "- outer\n  - <!--\n    hidden text\n    -->\n";
+    const violations = await lintString(text);
+    expect(violations.map((v) => v.lineNumber)).toEqual([2]);
+    expect(applyFixes(text, violations)).toBe(text);
+  });
+
+  test("should keep a comment when it follows a bare marker on later lines", async () => {
+    const text = "-\n  <!--\n  hidden text\n  -->\n- x\n";
+    const violations = await lintString(text);
+    expect(violations.map((v) => v.lineNumber)).toEqual([1]);
+    expect(applyFixes(text, violations)).toBe(text);
+  });
+
+  test("should keep a multiline comment when its top-level item is reported", async () => {
+    const text = "- <!-- a\n  b -->\n- x\n";
+    const violations = await lintString(text);
+    expect(violations.map((v) => v.lineNumber)).toEqual([1]);
+    expect(applyFixes(text, violations)).toBe(text);
   });
 });
