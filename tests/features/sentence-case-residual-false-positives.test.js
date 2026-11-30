@@ -40,6 +40,24 @@ async function lintMarkdown(content, config = {}) {
   );
 }
 
+
+/**
+ * Lint markdown with SC001 and return every reported violation, with or without
+ * a fix. An all-caps word is acronym-shaped, so its lowercasing fix is withheld
+ * (#343) while the violation is still reported.
+ * @param {string} content Markdown content to lint.
+ * @returns {Promise<object[]>} SC001 violations.
+ */
+async function reportedViolations(content) {
+  const results = await lint({
+    customRules: [sentenceRule],
+    strings: { testContent: content },
+    config: { default: false, 'sentence-case-heading': true },
+    resultVersion: 3
+  });
+  return results.testContent || [];
+}
+
 describe('SC001 all-caps check exempts digit-bearing tokens (issue #233 Part B.1)', () => {
   test('test_should_not_flag_size_token_in_bold', async () => {
     const violations = await lintMarkdown('- **Under 200 lines and ~25KB** total');
@@ -57,9 +75,10 @@ describe('SC001 all-caps check exempts digit-bearing tokens (issue #233 Part B.1
   });
 
   test('test_should_still_flag_genuine_all_caps_word_in_bold', async () => {
-    const violations = await lintMarkdown('- **Common PATTERNS reference** here');
+    const violations = await reportedViolations('- **Common PATTERNS reference** here');
     expect(violations.length).toBeGreaterThan(0);
     expect(violations[0].errorDetail).toMatch(/all caps|lowercase/i);
+    expect(violations[0].fixInfo).toBeFalsy();
   });
 });
 

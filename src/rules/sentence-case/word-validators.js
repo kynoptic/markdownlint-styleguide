@@ -187,11 +187,31 @@ const FILE_EXTENSION_PATTERN =
 const PATH_PREFIX_PATTERN = /^[^\p{L}\p{N}_.~/]*(?:\.{1,2}\/|~\/|\/)[^\s/]/u;
 
 /**
+ * Determines whether one token, or one `/`- or `-`-separated segment of it, is
+ * acronym-shaped: all uppercase with two or more letters (`ZORBA`, `GA`), mixing
+ * uppercase letters with digits (`FY27`, `1Password`, `M365`), or carrying an
+ * uppercase letter after a lowercase one (`KeyChain`, `macOS`).
+ *
+ * @param {string} text The token core or segment.
+ * @returns {boolean} True when the text is acronym-shaped.
+ */
+function isAcronymShaped(text) {
+  const letterCount = (text.match(/\p{L}/gu) || []).length;
+  if (letterCount >= 2 && !/\p{Ll}/u.test(text)) {
+    return true;
+  }
+  if (/\p{Lu}/u.test(text) && /\p{N}/u.test(text)) {
+    return true;
+  }
+  return /\p{Ll}\p{Lu}/u.test(text);
+}
+
+/**
  * Determines whether a token's casing must survive a fix even though the token
- * is not recognized as a code identifier: an underscore constant or a path.
- * Reporting is unaffected: the token may still be flagged, but the fix guard
- * withholds any candidate that recases it unless the configuration sets that
- * casing (#343).
+ * is not recognized as a code identifier: an underscore constant, a path, or an
+ * acronym-shaped token. Reporting is unaffected: the token may still be flagged,
+ * but the fix guard withholds any candidate that recases it unless the
+ * configuration sets that casing (#343).
  *
  * @param {string} token A whitespace-delimited token from the source text.
  * @returns {boolean} True when no fix may change the token's casing.
@@ -205,7 +225,11 @@ function hasCasingSensitiveShape(token) {
     FILE_EXTENSION_PATTERN.test(core) ||
     (core.match(/\//g) || []).length >= 2 ||
     PATH_PREFIX_PATTERN.test(token);
-  return INTRAWORD_UNDERSCORE_PATTERN.test(core) || isPath;
+  return (
+    INTRAWORD_UNDERSCORE_PATTERN.test(core) ||
+    isPath ||
+    [core, ...core.split(/[/-]/)].some(isAcronymShaped)
+  );
 }
 
 /**

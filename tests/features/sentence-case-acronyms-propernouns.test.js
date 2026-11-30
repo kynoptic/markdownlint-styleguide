@@ -16,6 +16,8 @@ import { describe, test, expect } from '@jest/globals';
 import { lint } from 'markdownlint/promise';
 import { applyFixes } from 'markdownlint';
 import sentenceRule from '../../src/rules/sentence-case-heading.js';
+import { toSentenceCase } from '../../src/rules/sentence-case/fix-builder.js';
+import { ambiguousTerms } from '../../src/rules/shared-constants.js';
 
 /**
  * Lint then apply SC001 fixes, returning the autofixed content.
@@ -136,8 +138,12 @@ describe('SC001 properNouns --fix preserves mixed-case (issue #305)', () => {
     // Guards the `!== core.toUpperCase()` exclusion: all-caps SemVer-style terms
     // (PATCH is a built-in ambiguous term) must keep normalizing, not be
     // preserved verbatim by the mixed-case proper-noun branch.
+    expect(toSentenceCase('Understanding PATCH Releases', {}, ambiguousTerms))
+      .toBe('Understanding patch releases');
+    // The applied fix is withheld: PATCH is acronym-shaped, and --fix never
+    // lowercases an acronym-shaped token the configuration does not set (#343).
     const fixed = await fixMarkdown('## Understanding PATCH Releases');
-    expect(fixed).toBe('## Understanding patch releases');
+    expect(fixed).toBe('## Understanding PATCH Releases');
   });
 });
 

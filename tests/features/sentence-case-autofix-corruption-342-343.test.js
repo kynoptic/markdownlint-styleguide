@@ -300,6 +300,64 @@ describe('a single-slash pair of ordinary words is prose, not a path', () => {
   ])('GIVEN %s WHEN autofixed THEN the prose pair is sentence-cased', async (input, expected) => {
     expect(await autofix(input)).toBe(expected);
   });
+
+  // An acronym pair stays protected, through the acronym rule rather than the
+  // path rule.
+  test.each([
+    '## Configure ACME/BETA Access',
+    '## Configure ZETA/OMEGA Roles'
+  ])('GIVEN the acronym pair in %s WHEN autofixed THEN it survives verbatim', async (input) => {
+    expect((await violations(input)).length).toBeGreaterThan(0);
+    expect(await autofix(input)).toBe(input);
+  });
+
+  // `1.X` is not a file extension, but it mixes an uppercase letter with a
+  // digit, so the acronym rule keeps its casing and the fix is withheld.
+  test('GIVEN ## Upgrade To 1.X Today WHEN autofixed THEN the version token survives verbatim', async () => {
+    expect((await violations('## Upgrade To 1.X Today')).length).toBeGreaterThan(0);
+    expect(await autofix('## Upgrade To 1.X Today')).toBe('## Upgrade To 1.X Today');
+  });
+});
+
+describe('a fix never lowercases an acronym-shaped token', () => {
+  // A token, or any segment of it split on `/` or `-`, is acronym-shaped when it
+  // is all uppercase with two or more letters, mixes uppercase letters with
+  // digits, or has an uppercase letter after a lowercase one. A fix that would
+  // change such a token's casing is withheld unless the configuration sets it.
+  test.each([
+    '### XYZ-4.1 family — GA 2031-01-09',
+    '# FY31 team goals',
+    '##### ZORBA Directory Information',
+    '- **Review "Getting Started" page on ACMEAT site.**',
+    '### Acme ID Numbers',
+    '## Switch from using BitLocker to 2Vault',
+    '## Deploy M365 Tenants',
+    '## Review ACMEAT Site Now'
+  ])('GIVEN %s WHEN autofixed THEN the line is left untouched', async (input) => {
+    expect((await violations(input)).length).toBeGreaterThan(0);
+    expect(await autofix(input)).toBe(input);
+  });
+
+  // UX keeps its casing here because the default configuration sets it, so the
+  // fix to the rest of the line is still offered.
+  test('GIVEN a configured acronym beside a fixable word WHEN autofixed THEN only the fixable word changes', async () => {
+    expect(await autofix('- **Discussion on Self-Service portal UX design**'))
+      .toBe('- **Discussion on self-service portal UX design**');
+  });
+
+  test('GIVEN a candidate fix lowercasing an unconfigured acronym WHEN guarded THEN the fix is withheld', () => {
+    const line = '- **Discussion on Self-Service portal UX design** now';
+    const original = 'Discussion on Self-Service portal UX design';
+    expect(buildBoldTextFix(line, original, 'Discussion on self-service portal ux design', {}, 0, {}))
+      .toBeUndefined();
+    expect(buildBoldTextFix(line, original, 'Discussion on self-service portal UX design', {}, 0, {}))
+      .not.toBeUndefined();
+  });
+
+  // A single-capital word such as a name stays lowercasable unless configured.
+  test('GIVEN a capitalized name WHEN autofixed THEN it is still lowercased', async () => {
+    expect(await autofix('## Meeting With Morgan')).toBe('## Meeting with morgan');
+  });
 });
 
 describe('the corrupting-fix guard', () => {
@@ -439,13 +497,16 @@ describe('the guard reads the fixer\'s dictionary lookup, not the reporters\'', 
 describe('the limits this change does not reach', () => {
   // Enumerated rather than described in a comment, so a later change that widens
   // the exemption or reworks emphasis preservation fails here and has to say so.
+  // These shapes used to be lowercased because the identifier exemption reads a
+  // bare token only. Each now carries an uppercase letter after a lowercase one,
+  // so the acronym-shape protection withholds the fix (#343).
   test.each([
-    ['a dotted member expression', '## Configure React.useEffect Support', '## Configure react.useeffect support'],
-    ['a call expression', '## Configure obj.useEffect() Support', '## Configure obj.useeffect() support'],
-    ['a generic type parameter', '## Configure MyComponent<T> Support', '## Configure mycomponent<t> support']
-  ])('GIVEN %s WHEN autofixed THEN it is still lowercased, because the exemption reads a bare token only',
-    async (_label, input, expected) => {
-      expect(await autofix(input)).toBe(expected);
+    ['a dotted member expression', '## Configure React.useEffect Support'],
+    ['a call expression', '## Configure obj.useEffect() Support'],
+    ['a generic type parameter', '## Configure MyComponent<T> Support']
+  ])('GIVEN %s WHEN autofixed THEN it is left untouched, though the exemption reads a bare token only',
+    async (_label, input) => {
+      expect(await autofix(input)).toBe(input);
     });
 
   // `## HTTP_Client_V2` and `## EasyAntiCheat_EOS_Build` used to sit here,

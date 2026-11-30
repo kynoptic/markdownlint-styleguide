@@ -38,6 +38,23 @@ async function lintMarkdown(content, config = {}) {
   );
 }
 
+/**
+ * Lint markdown with SC001 and return every reported violation, with or without
+ * a fix. An all-caps word is acronym-shaped, so its lowercasing fix is withheld
+ * (#343) while the violation is still reported.
+ * @param {string} content Markdown content to lint.
+ * @returns {Promise<object[]>} SC001 violations.
+ */
+async function reportedViolations(content) {
+  const results = await lint({
+    customRules: [sentenceRule],
+    strings: { testContent: content },
+    config: { default: false, 'sentence-case-heading': true },
+    resultVersion: 3
+  });
+  return results.testContent || [];
+}
+
 describe('SC001 hyphenated capitalized first word (issue #245)', () => {
   test('test_should_not_flag_proper_noun_hyphen_first_word_in_heading', async () => {
     const violations = await lintMarkdown('## Word-Markdown converter');
@@ -62,9 +79,10 @@ describe('SC001 all-caps single-term heading (issue #245)', () => {
   });
 
   test('test_should_still_flag_multi_word_all_caps_heading', async () => {
-    const violations = await lintMarkdown('## THIS IS SHOUTING LOUDLY');
+    const violations = await reportedViolations('## THIS IS SHOUTING LOUDLY');
     expect(violations.length).toBeGreaterThan(0);
     expect(violations[0].errorDetail).toMatch(/all caps/i);
+    expect(violations[0].fixInfo).toBeFalsy();
   });
 });
 
@@ -107,8 +125,9 @@ describe('SC001 contextualAllCaps not forced in ordinary prose (issue #245)', ()
   });
 
   test('test_should_still_flag_genuine_all_caps_in_bold_prose', async () => {
-    const violations = await lintMarkdown('- **Common PATTERNS reference** here');
+    const violations = await reportedViolations('- **Common PATTERNS reference** here');
     expect(violations.length).toBeGreaterThan(0);
+    expect(violations[0].fixInfo).toBeFalsy();
   });
 });
 
