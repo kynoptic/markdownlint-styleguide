@@ -266,6 +266,8 @@ describe('a fix never changes the casing of an underscore, path or filename toke
     '## Read docs/Guide Carefully',
     '## Open src/Components Now',
     '## Edit Report.tex Today',
+    '## Edit Report.markdown Today',
+    '## Edit Schema.graphql Today',
     '## Open Notes.vim Now',
     '## Build Project.cmake Now',
     '## Load Data.r Now',
@@ -377,10 +379,24 @@ describe('an all-caps heading or bold span is still sentence-cased', () => {
     expect(await autofix(input)).toBe(expected);
   });
 
-  // A built-in term list decides its own casing: PATCH is a #305 SemVer term
-  // and normalizes, rather than being kept as an acronym.
-  test('GIVEN a built-in ambiguous term in caps WHEN autofixed THEN it follows its term list', async () => {
-    expect(await autofix('## Understanding PATCH Releases')).toBe('## Understanding patch releases');
+  // Only the #305 SemVer terms (PATCH, MINOR, MAJOR) normalize, rather than
+  // being kept as an acronym.
+  test.each([
+    ['## Understanding PATCH Releases', '## Understanding patch releases'],
+    ['## Understanding MINOR Releases', '## Understanding minor releases'],
+    ['## Understanding MAJOR Releases', '## Understanding major releases']
+  ])('GIVEN the SemVer term in %s WHEN autofixed THEN it normalizes', async (input, expected) => {
+    expect(await autofix(input)).toBe(expected);
+  });
+
+  // Every other built-in, ambiguous or configured term keeps its acronym casing.
+  test.each([
+    ['## Install the SDK Now', true],
+    ['## Read the CHANGELOG File', true],
+    ['## Working with NASA Data', { properNouns: ['NASA'] }]
+  ])('GIVEN the listed term in %s WHEN autofixed THEN it keeps its casing', async (input, config) => {
+    expect((await violations(input, config)).length).toBeGreaterThan(0);
+    expect(await autofix(input, config)).toBe(input);
   });
 
   // Inside mixed-case text the protection still holds.

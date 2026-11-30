@@ -10,7 +10,6 @@
 
 import { isAcronym } from '../shared-heuristics.js';
 import {
-  ambiguousTerms,
   camelCaseExemptions,
   casingTerms,
   mcMacNamePattern,
@@ -183,12 +182,17 @@ export function isExemptCodeToken(token) {
  * lowercase first segment followed by a capitalized one (`docs/Guide`). Any
  * other single-slash pair of words (`Files/Folders`, `And/Or`) is prose.
  *
- * A file extension is a dot followed by one to six letters or digits, starting
+ * A file extension is a dot followed by one to ten letters or digits, starting
  * with a letter. The character before the dot must not be a digit, which keeps
  * a version-like token such as `1.X` out of the rule.
  */
 const INTRAWORD_UNDERSCORE_PATTERN = /[\p{L}\p{N}]_+[\p{L}\p{N}]/u;
-const FILE_EXTENSION_PATTERN = /[\p{L}_-]\.[A-Za-z][A-Za-z0-9]{0,5}$/u;
+const FILE_EXTENSION_PATTERN = /[\p{L}_-]\.[A-Za-z][A-Za-z0-9]{0,9}$/u;
+/**
+ * The #305 SemVer terms, whose all-caps form normalizes to lowercase rather
+ * than being kept as an acronym.
+ */
+const SEMVER_NORMALIZED_TERMS = new Set(['patch', 'minor', 'major']);
 const PATH_PREFIX_PATTERN = /^[^\p{L}\p{N}_.~/]*(?:\.{1,2}\/|~\/|\/)[^\s/]/u;
 
 /**
@@ -232,16 +236,15 @@ function isAcronymShaped(text) {
  * configuration sets that casing (#343).
  *
  * The acronym-shape protection applies only inside mixed-case text, so the
- * caller turns it off for a span that is all caps as a whole. It also skips a
- * token the built-in or configured term lists already case (`PATCH`, a #305
- * SemVer term), which follows its list instead.
+ * caller turns it off for a span that is all caps as a whole. It also skips the
+ * #305 SemVer terms PATCH, MINOR and MAJOR, which must normalize. Every other
+ * built-in, ambiguous or configured term stays protected.
  *
  * @param {string} token A whitespace-delimited token from the source text.
- * @param {Object} specialCasedTerms Map of lowercase terms to their proper casing.
  * @param {boolean} protectAcronymShapes False when the whole span is all caps.
  * @returns {boolean} True when no fix may change the token's casing.
  */
-function hasCasingSensitiveShape(token, specialCasedTerms, protectAcronymShapes) {
+function hasCasingSensitiveShape(token, protectAcronymShapes) {
   const core = token.replace(IDENTIFIER_AFFIX_LEAD, '').replace(IDENTIFIER_AFFIX_TRAIL, '');
   if (core === '') {
     return false;
@@ -254,9 +257,7 @@ function hasCasingSensitiveShape(token, specialCasedTerms, protectAcronymShapes)
   if (INTRAWORD_UNDERSCORE_PATTERN.test(core) || isPath) {
     return true;
   }
-  const key = core.toLowerCase();
-  const isListedTerm = specialCasedTerms[key] !== undefined || Object.hasOwn(ambiguousTerms, key);
-  if (!protectAcronymShapes || isListedTerm) {
+  if (!protectAcronymShapes || SEMVER_NORMALIZED_TERMS.has(core.toLowerCase())) {
     return false;
   }
   return [core, ...core.split(/[/-]/)].some(isAcronymShaped);
@@ -364,6 +365,8 @@ function configuredPhraseWords(tokens, specialCasedTerms) {
  * Listing the allowed replacements rather than dropping a configured token from
  * the list keeps the guard active on it: a configured token may become its
  * configured casing and nothing else, where dropping it permitted any rewrite.
+ * The only terms left off the acronym-shape check are the #305 SemVer terms
+ * PATCH, MINOR and MAJOR, which normalize.
  *
  * @param {string} text The span to scan.
  * @param {Object} [specialCasedTerms={}] Map of lowercase terms to their proper casing.
@@ -379,7 +382,7 @@ export function exemptCodeTokens(text, specialCasedTerms = {}, options = {}) {
   return tokens
     .map((token, index) => ({ token, index }))
     .filter(({ token }) =>
-      isExemptCodeToken(token) || hasCasingSensitiveShape(token, specialCasedTerms, protectAcronymShapes))
+      isExemptCodeToken(token) || hasCasingSensitiveShape(token, protectAcronymShapes))
     .map(({ token, index }) => {
       const { lead, trail } = splitTokenAffixes(token);
       const allowed = [token];
