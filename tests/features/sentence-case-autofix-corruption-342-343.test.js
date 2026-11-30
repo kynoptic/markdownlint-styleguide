@@ -252,7 +252,9 @@ describe('a fix never changes the casing of an underscore, path or filename toke
     '## Set easy_Anti_Cheat value',
     '- **Set easy_Anti_Cheat value** now'
   ])('GIVEN the underscore constant in %s WHEN autofixed THEN it survives verbatim', async (input) => {
-    for (const violation of await violations(input)) {
+    const found = await violations(input);
+    expect(found.length).toBeGreaterThan(0);
+    for (const violation of found) {
       expect(violation.fixInfo).toBeFalsy();
     }
     expect(await autofix(input)).toBe(input);
@@ -260,7 +262,10 @@ describe('a fix never changes the casing of an underscore, path or filename toke
 
   test.each([
     '## Read src/My_Module_Name.js Carefully',
-    '## Read docs/Guide Carefully',
+    '## Read src/Main.js Carefully',
+    '## Open docs/Guides/Setup Now',
+    '## Open ./Docs Now',
+    '## Open ~/Notes Now',
     '## Open README.md Now',
     '## Edit Config.yaml Today'
   ])('GIVEN the path or filename in %s WHEN autofixed THEN it survives verbatim', async (input) => {
@@ -277,6 +282,22 @@ describe('a fix never changes the casing of an underscore, path or filename toke
   test.each([
     ['## Read src/my_module.js Carefully', '## Read src/my_module.js carefully']
   ])('GIVEN %s WHEN autofixed THEN the rest of the line is still fixed', async (input, expected) => {
+    expect(await autofix(input)).toBe(expected);
+  });
+});
+
+describe('a single-slash pair of ordinary words is prose, not a path', () => {
+  // Only a real file extension, two or more slashes, or a leading `./`, `../`,
+  // `~/` or `/` marks a token as a path. A pair like `Files/Folders` is prose
+  // and is sentence-cased like any other word.
+  test.each([
+    ['## Manage Files/Folders', '## Manage files/folders'],
+    ['## Handling Schema/Model Changes', '## Handling schema/model changes'],
+    ['## Choose And/Or Here', '## Choose and/or here'],
+    ['## Report Pass/Fail Results', '## Report pass/fail results'],
+    ['## Handling Input/Output Errors', '## Handling input/output errors'],
+    ['## Read docs/Guide Carefully', '## Read docs/guide carefully']
+  ])('GIVEN %s WHEN autofixed THEN the prose pair is sentence-cased', async (input, expected) => {
     expect(await autofix(input)).toBe(expected);
   });
 });
