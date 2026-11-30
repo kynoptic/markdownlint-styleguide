@@ -83,7 +83,7 @@ export function performBoldTextValidation(words, cleanedText, hadLeadingEmoji, s
     // rule without consulting the exemption at all, so "**Configure useEffect**"
     // was flagged and lowercased (#342). A configured special term still wins,
     // matching the precedence the heading subsequent-word path already applies.
-    if (!expectedWordCasing && isExemptCodeToken(word)) {
+    if (!expectedWordCasing && isExemptCodeToken(word, specialCasedTerms)) {
       continue;
     }
 

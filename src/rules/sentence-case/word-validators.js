@@ -13,7 +13,8 @@ import {
   camelCaseExemptions,
   casingTerms,
   mcMacNamePattern,
-  contextualAllCapsTerms
+  contextualAllCapsTerms,
+  UPPERCASE_WORD_REGEX
 } from '../shared-constants.js';
 
 /**
@@ -77,11 +78,13 @@ const CAMEL_HUMP_PATTERN = /[a-z][A-Z]/;
  * was flagged as an uncapitalized first word (#335).
  *
  * At least one segment must be identifier-shaped on its own: either it carries a
- * camelCase hump ("EasyAntiCheat") or it is a recognized all-caps acronym whose
- * canonical casing is configured in casingTerms ("HTTP"). Requiring a recognized
+ * camelCase hump ("EasyAntiCheat") or it is an all-caps word that the effective
+ * term table, built-in casingTerms plus the project's configured terms, spells
+ * exactly that way ("HTTP", "HTTPS", a configured "IO"). Requiring a recognized
  * acronym rather than any all-caps run is what keeps "ABC_Def" flagged while
- * "HTTP_Client" passes. Remaining segments may be plain words, acronyms, or
- * digit-bearing suffixes.
+ * "HTTP_Client" passes. The table decides alone, with no length cap, so a
+ * five-letter "HTTPS" counts like "HTTP" (#349). Remaining segments may be plain
+ * words, acronyms, or digit-bearing suffixes.
  *
  * Consequently an ordinary capitalized compound stays flagged: "New_York",
  * "Star_Wars", "Read_Me", "The_Thing", "Well_Known", and "Q1_Results" have no
@@ -93,9 +96,10 @@ const CAMEL_HUMP_PATTERN = /[a-z][A-Z]/;
  * ("easy_Anti_Cheat", "easyAntiCheat_EOS") return false at the first guard,
  * keeping their existing treatment.
  * @param {string} word The token to check.
+ * @param {Object} specialCasedTerms Map of lowercase terms to their proper casing.
  * @returns {boolean} True when the token reads as an underscore-joined identifier.
  */
-function isMixedCaseUnderscoreIdentifier(word) {
+function isMixedCaseUnderscoreIdentifier(word, specialCasedTerms) {
   if (!/^[A-Z]/.test(word) || !word.includes('_')) {
     return false;
   }
@@ -114,7 +118,7 @@ function isMixedCaseUnderscoreIdentifier(word) {
       sawIdentifierSegment = true;
       continue;
     }
-    if (isAcronym(segment) && casingTerms[segment.toLowerCase()] === segment) {
+    if (UPPERCASE_WORD_REGEX.test(segment) && specialCasedTerms[segment.toLowerCase()] === segment) {
       sawIdentifierSegment = true;
     }
   }
@@ -125,9 +129,11 @@ function isMixedCaseUnderscoreIdentifier(word) {
 /**
  * Checks if a word is a code identifier that should preserve its casing.
  * @param {string} word The word to check.
+ * @param {Object} [specialCasedTerms=casingTerms] Map of lowercase terms to their
+ *   proper casing; pass the config-merged table so configured acronyms count.
  * @returns {boolean} True if the word is a code identifier.
  */
-export function isCodeIdentifier(word) {
+export function isCodeIdentifier(word, specialCasedTerms = casingTerms) {
   // Check against exemptions first (brand names like iPhone, eBay)
   if (camelCaseExemptions.has(word)) {
     return false; // It's a brand name, not a code identifier
@@ -143,7 +149,7 @@ export function isCodeIdentifier(word) {
     CODE_IDENTIFIER_PATTERNS.camelCase.test(word) ||
     CODE_IDENTIFIER_PATTERNS.pascalCase.test(word) ||
     CODE_IDENTIFIER_PATTERNS.snakeCase.test(word) ||
-    isMixedCaseUnderscoreIdentifier(word)
+    isMixedCaseUnderscoreIdentifier(word, specialCasedTerms)
   );
 }
 
@@ -166,11 +172,13 @@ const IDENTIFIER_AFFIX_TRAIL = /[^\p{L}\p{N}_]+$/u;
  * `useEffect.`); those affixes are stripped before the identifier patterns run.
  *
  * @param {string} token A whitespace-delimited token from the source text.
+ * @param {Object} [specialCasedTerms=casingTerms] Map of lowercase terms to their
+ *   proper casing; pass the config-merged table so configured acronyms count.
  * @returns {boolean} True when no casing path may report or rewrite the token.
  */
-export function isExemptCodeToken(token) {
+export function isExemptCodeToken(token, specialCasedTerms = casingTerms) {
   const core = token.replace(IDENTIFIER_AFFIX_LEAD, '').replace(IDENTIFIER_AFFIX_TRAIL, '');
-  return core !== '' && isCodeIdentifier(core);
+  return core !== '' && isCodeIdentifier(core, specialCasedTerms);
 }
 
 /**
@@ -382,7 +390,7 @@ export function exemptCodeTokens(text, specialCasedTerms = {}, options = {}) {
   return tokens
     .map((token, index) => ({ token, index }))
     .filter(({ token }) =>
-      isExemptCodeToken(token) || hasCasingSensitiveShape(token, protectAcronymShapes))
+      isExemptCodeToken(token, specialCasedTerms) || hasCasingSensitiveShape(token, protectAcronymShapes))
     .map(({ token, index }) => {
       const { lead, trail } = splitTokenAffixes(token);
       const allowed = [token];
@@ -519,7 +527,7 @@ export function validateFirstWord(firstWord, firstIndex, phraseIgnore, specialCa
         // The identifier exemption applies here exactly as it does on the
         // no-emoji path below; this branch returned before reaching it, so
         // "## 🚀 useEffect setup" was flagged and lowercased (#342).
-        if (!isAcronym(firstWord) && !isExemptCodeToken(firstWord)) {
+        if (!isAcronym(firstWord) && !isExemptCodeToken(firstWord, specialCasedTerms)) {
           return {
             isValid: false,
             errorMessage: `First word "${firstWord}" should be "${expectedSentenceCase}".`
@@ -659,7 +667,7 @@ export function validateFirstWord(firstWord, firstIndex, phraseIgnore, specialCa
       if (firstWord !== expectedSentenceCase) {
         // Allow short acronyms (<= 4 chars, all caps)
         // Allow code identifiers (camelCase, PascalCase, snake_case)
-        if (!isAcronym(firstWord) && !isExemptCodeToken(firstWord)) {
+        if (!isAcronym(firstWord) && !isExemptCodeToken(firstWord, specialCasedTerms)) {
           return {
             isValid: false,
             errorMessage: "Heading's first word should be capitalized."
@@ -890,7 +898,7 @@ export function validateSubsequentWords(words, startIndex, phraseIgnore, special
       word !== 'I' && // Allow the pronoun "I"
       !expectedWordCasing && // If it's not a known proper noun/technical term
       !word.startsWith('PRESERVED') &&
-      !isExemptCodeToken(word) // Allow code identifiers (camelCase, PascalCase, snake_case)
+      !isExemptCodeToken(word, specialCasedTerms) // Allow code identifiers (camelCase, PascalCase, snake_case)
     ) {
       return {
         isValid: false,
