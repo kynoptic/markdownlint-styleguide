@@ -494,8 +494,9 @@ function noLiteralAmpersand(params, onError) {
       continue;
     }
 
-    // One derivation per line, read by both the ampersand decision and the
-    // quote census inside it.
+    // The same per-line derivation the quote pre-pass above runs: its spans
+    // drive the ampersand decision, and its unclosed-quote flag joins the
+    // pre-pass's continuation lines in deciding whether to withhold the fix.
     const { spans, hasUnclosedQuote } = collectVerbatimSpans(line, context, i);
 
     // Find all ampersands in the line
