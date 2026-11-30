@@ -207,8 +207,9 @@ function isEscaped(line, position) {
  *
  * @param {string} line - The line content.
  * @param {VerbatimSpan[]} priorSpans - Spans already collected.
- * @returns {VerbatimSpan[]} Spans covering the text between each quote pair,
- *   excluding the quotes themselves.
+ * @returns {{spans: VerbatimSpan[], hasUnclosedQuote: boolean}} Spans covering
+ *   the text between each quote pair, excluding the quotes themselves, and
+ *   whether a quote opened on the line without closing.
  */
 function collectQuotedStringSpans(line, priorSpans) {
   /** @type {VerbatimSpan[]} */
@@ -230,7 +231,7 @@ function collectQuotedStringSpans(line, priorSpans) {
     openQuote = -1;
   }
 
-  return spans;
+  return { spans, hasUnclosedQuote: openQuote !== -1 };
 }
 
 /**
@@ -249,14 +250,60 @@ function collectQuotedStringSpans(line, priorSpans) {
  * @param {string} line - The line content.
  * @param {import('./shared-context.js').LineContext} context - Shared context map.
  * @param {number} lineIndex - Zero-based index of the line.
- * @returns {VerbatimSpan[]} All verbatim spans on the line.
+ * @returns {{spans: VerbatimSpan[], hasUnclosedQuote: boolean}} All verbatim
+ *   spans on the line, and whether a quote on it opened without closing.
  */
 function collectVerbatimSpans(line, context, lineIndex) {
   const spans = collectSharedSpans(line, context, lineIndex);
   spans.push(...collectHtmlTagSpans(line, spans));
   spans.push(...collectLinkTextSpans(line, spans));
-  spans.push(...collectQuotedStringSpans(line, spans));
-  return spans;
+  const quoted = collectQuotedStringSpans(line, spans);
+  spans.push(...quoted.spans);
+  return { spans, hasUnclosedQuote: quoted.hasUnclosedQuote };
+}
+
+/**
+ * Find the lines that start inside a quotation an earlier line of the same
+ * paragraph left open (#350).
+ *
+ * Quote pairing is per line, so a quotation wrapped across lines earns no
+ * exemption and its ampersands are still reported. Rewriting them would edit
+ * quoted text, so such a line gets no fix. Only a paragraph can continue a
+ * quotation onto its next line, so the open-quote state is carried across the
+ * lines of one paragraph token from markdownlint's parser and nowhere else. A
+ * multiline setext heading's text is a paragraph micromark retyped as
+ * `setextHeadingText`, so it carries state the same way.
+ * Quotes are counted by the same census as the exemption.
+ *
+ * @param {string[]} lines - Document lines.
+ * @param {import('./shared-context.js').LineContext} context - Shared context map.
+ * @param {import('markdownlint').MicromarkToken[]} tokens - Parser tokens for the document.
+ * @returns {Set<number>} Zero-based indexes of lines that start inside a quotation.
+ */
+function collectQuoteContinuationLines(lines, context, tokens) {
+  /** @type {Set<number>} */
+  const continuation = new Set();
+
+  /** @param {import('markdownlint').MicromarkToken} token - Token to search. */
+  const visit = (token) => {
+    if (token.type !== 'paragraph' && token.type !== 'setextHeadingText') {
+      token.children.forEach(visit);
+      return;
+    }
+    let quoteOpen = false;
+    for (let i = token.startLine - 1; i < token.endLine; i++) {
+      if (quoteOpen) {
+        continuation.add(i);
+      }
+      // A line with no quote cannot change the state, so skip deriving its spans.
+      if (lines[i].includes('"') && collectVerbatimSpans(lines[i], context, i).hasUnclosedQuote) {
+        quoteOpen = !quoteOpen;
+      }
+    }
+  };
+  tokens.forEach(visit);
+
+  return continuation;
 }
 
 /**
@@ -424,6 +471,10 @@ function noLiteralAmpersand(params, onError) {
 
   const lines = params.lines;
   const context = buildLineContext(lines);
+  // Only a document with an ampersand can have a fix to withhold.
+  const quoteContinuationLines = lines.some((line) => line.includes('&'))
+    ? collectQuoteContinuationLines(lines, context, params.parsers?.micromark?.tokens || [])
+    : new Set();
 
   for (let i = 0; i < lines.length; i++) {
     const lineNumber = i + 1;
@@ -444,27 +495,33 @@ function noLiteralAmpersand(params, onError) {
       continue;
     }
 
-    // One derivation per line, read by both the ampersand decision and the
-    // quote census inside it.
-    const spans = collectVerbatimSpans(line, context, i);
+    // The same per-line derivation the quote pre-pass above runs: its spans
+    // drive the ampersand decision, and its unclosed-quote flag joins the
+    // pre-pass's continuation lines in deciding whether to withhold the fix.
+    const { spans, hasUnclosedQuote } = collectVerbatimSpans(line, context, i);
 
     // Find all ampersands in the line
     for (let pos = 0; pos < line.length; pos++) {
       if (line[pos] === '&') {
         if (shouldFlagAmpersand(line, pos, skipInlineCode, exceptions, spans)) {
-          // Always provide fix for ampersand replacement since it's a safe operation
-          const basicFixInfo = {
-            editColumn: pos + 1,
-            deleteCount: 1,
-            insertText: 'and'
-          };
-          const safeFixInfo = createSafeFixInfo(
-            basicFixInfo,
-            'no-literal-ampersand',
-            '&',
-            'and',
-            { line }
-          );
+          // The warning stays on a line that may sit inside a quotation
+          // (#350); withhold the fix rather than rewrite quoted text, and
+          // never build it, so telemetry cannot log it as applied.
+          let safeFixInfo;
+          if (!hasUnclosedQuote && !quoteContinuationLines.has(i)) {
+            const basicFixInfo = {
+              editColumn: pos + 1,
+              deleteCount: 1,
+              insertText: 'and'
+            };
+            safeFixInfo = createSafeFixInfo(
+              basicFixInfo,
+              'no-literal-ampersand',
+              '&',
+              'and',
+              { line }
+            );
+          }
 
           onError({
             lineNumber,

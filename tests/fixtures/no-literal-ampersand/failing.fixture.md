@@ -23,9 +23,6 @@ This has one & this has another & even more. <!-- ❌ -->
 & this starts with ampersand <!-- ❌ -->
 This ends with ampersand & <!-- ❌ -->
 
-### In quotes
-"This is a quote & it has an ampersand." <!-- ❌ -->
-
 ### Mixed with other content
 Visit our website & read the documentation. <!-- ❌ -->
 

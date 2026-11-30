@@ -4,11 +4,12 @@
  * @fileoverview Tests for no-literal-ampersand rule.
  */
 
-import { describe, test, expect } from '@jest/globals';
+import { describe, test, expect, afterEach } from '@jest/globals';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { lint } from 'markdownlint/promise';
 import noLiteralAmpersandRule from '../../src/rules/no-literal-ampersand.js';
+import { initTelemetry } from '../../src/rules/autofix-telemetry.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -81,6 +82,20 @@ function runRuleWithConfig(markdown, config) {
   return errors;
 }
 
+/**
+ * Lint markdown through markdownlint so the rule receives real parser tokens.
+ * @param {string} markdown - Markdown content
+ * @returns {Promise<Array<[number, boolean]>>} Line number and whether a fix is offered, per violation
+ */
+async function lintFixes(markdown) {
+  const results = await lint({
+    strings: { 'test.md': markdown },
+    customRules: [noLiteralAmpersandRule],
+    config: { default: false, 'no-literal-ampersand': true }
+  });
+  return results['test.md'].map((e) => [e.lineNumber, e.fixInfo !== null]);
+}
+
 describe('no-literal-ampersand rule', () => {
   const fixturesDir = path.resolve(__dirname, '../fixtures/no-literal-ampersand');
   const passingFixture = path.join(fixturesDir, 'passing.fixture.md');
@@ -104,8 +119,13 @@ describe('no-literal-ampersand rule', () => {
         (v) => v.ruleNames.includes('no-literal-ampersand') || v.ruleNames.includes('NLA001')
       );
 
-      expect(ruleViolations.length).toBeGreaterThan(0);
-      
+      // Pin each violating line, not just a nonzero total: a line that stops
+      // violating (#351) or a fix that disappears (#350) must turn this red.
+      expect(ruleViolations.map((v) => v.lineNumber)).toEqual([
+        8, 10, 16, 17, 20, 20, 23, 24, 27, 30, 32, 32, 35, 38, 41, 42, 43
+      ]);
+      expect(ruleViolations.every((v) => v.fixInfo)).toBe(true);
+
       // Verify some specific error messages
       const errorDetails = ruleViolations.map(v => v.errorDetail);
       expect(errorDetails.every(detail => detail.includes('Use "and" instead of literal ampersand (&)'))).toBe(true);
@@ -381,6 +401,124 @@ function test() {
       const errors = runRuleWithContent(markdown);
 
       expect(errors).toHaveLength(1);
+    });
+  });
+
+  describe('no autofix on a line with an unclosed quote (#350)', () => {
+    test('should withhold fixInfo when a quoted string wraps across two lines', () => {
+      // Quotes pair per line, so neither line sees its ampersand as quoted.
+      // The warnings remain; only the fix that would rewrite quoted text goes.
+      const markdown = 'He copied "Max of CPU & GPU\nand memory & disk" from the sensor.';
+      const errors = runRuleWithContent(markdown);
+
+      expect(errors.map((e) => e.lineNumber)).toEqual([1, 2]);
+      expect(errors.map((e) => e.fixInfo)).toEqual([undefined, undefined]);
+    });
+
+    test('should withhold fixInfo from a prose report when its line has an unclosed quote', () => {
+      // Suppression is per line, not per violation: this ampersand really is
+      // prose, but the line's unclosed quote withholds its fix anyway.
+      const errors = runRuleWithContent('He said "hello there and then dogs & cats appeared.');
+
+      expect(errors.map((e) => e.range[0])).toEqual([36]);
+      expect(errors[0].fixInfo).toBeUndefined();
+    });
+
+    test('should keep fixInfo when every quote on the line closes', () => {
+      const errors = runRuleWithContent('Compare "CPU & GPU" & "disk & network" readings.');
+
+      expect(errors.map((e) => e.range[0])).toEqual([21]);
+      expect(errors[0].fixInfo).toMatchObject({ editColumn: 21, insertText: 'and' });
+    });
+
+    describe('a quotation spanning several lines of one paragraph', () => {
+      // These lint through markdownlint so the rule sees real paragraph tokens.
+      test('should withhold fixInfo when a line starts inside a quotation opened earlier', async () => {
+        expect(await lintFixes('He said "foo\nbar & baz\nqux" end.')).toEqual([[2, false]]);
+      });
+
+      test('should withhold fixInfo on every middle line of a four-line quotation', async () => {
+        expect(await lintFixes('He said "foo\nbar & baz\nmore & less\nqux" end.')).toEqual([
+          [2, false],
+          [3, false]
+        ]);
+      });
+
+      test('should keep fixInfo when the quotation closed on an earlier line', async () => {
+        expect(await lintFixes('He said "foo\nbar" end.\nCats & dogs.')).toEqual([[3, true]]);
+      });
+
+      test('should withhold fixInfo when a list paragraph continues on a deeply indented line', async () => {
+        // The 4-space line is a paragraph continuation, not indented code, so
+        // the quotation stays open through it.
+        const markdown = '- item says "foo\n    bar\n  baz & qux\n  end" tail.';
+
+        expect(await lintFixes(markdown)).toEqual([[3, false]]);
+      });
+
+      test('should withhold fixInfo inside a quotation in a multiline setext heading', async () => {
+        expect(await lintFixes('He said "foo\nbar & baz\nqux"\n===')).toEqual([[2, false]]);
+      });
+
+      test('should keep fixInfo in a paragraph after a one-line setext heading', async () => {
+        expect(await lintFixes('A 12" display\n===\nDogs & cats.')).toEqual([[3, true]]);
+      });
+
+      test('should skip the quote pre-pass when the document has no ampersand', () => {
+        let tokensRead = false;
+        const params = {
+          name: 'test.md',
+          lines: ['He said "foo', 'bar baz', 'qux" end.'],
+          parsers: {
+            micromark: {
+              get tokens() {
+                tokensRead = true;
+                return [];
+              }
+            }
+          }
+        };
+
+        noLiteralAmpersandRule.function(params, () => {});
+
+        expect(tokensRead).toBe(false);
+      });
+
+      // A stray unmatched quote must not reach past its own paragraph.
+      test.each([
+        ['a blank line', 'He said "foo bar.\n\nCats & dogs.', 3],
+        ['fenced code', 'He said "foo bar.\n```\ncode\n```\nCats & dogs.', 5],
+        // Pins markdownlint's front-matter stripping, not the rule: lint never passes these lines.
+        ['front matter', '---\ntitle: "x\n---\nCats & dogs.', 4],
+        ['a heading', '# A 12" display\nDogs & cats.', 2],
+        ['a list item', '- Use a 5" ruler\n- Dogs & cats are pets', 2],
+        ['a table row', '| a | b |\n|---|---|\n| 5" | x |\n| Dogs & cats | y |', 4]
+      ])('should keep fixInfo when the stray quote is cut off by %s', async (_boundary, markdown, line) => {
+        expect(await lintFixes(markdown)).toEqual([[line, true]]);
+      });
+    });
+
+    describe('telemetry', () => {
+      afterEach(() => {
+        initTelemetry({ enabled: false });
+      });
+
+      test('should record no applied decision when the fix is withheld', () => {
+        const telemetry = initTelemetry({ enabled: true });
+        const errors = runRuleWithContent('He said "dogs & cats.');
+
+        expect(errors).toHaveLength(1);
+        expect(telemetry.getData().decisions).toEqual([]);
+      });
+
+      test('should record an applied decision when the fix is offered', () => {
+        const telemetry = initTelemetry({ enabled: true });
+        runRuleWithContent('Dogs & cats.');
+
+        expect(telemetry.getData().decisions.map((d) => [d.rule, d.applied])).toEqual([
+          ['no-literal-ampersand', true]
+        ]);
+      });
     });
   });
 
