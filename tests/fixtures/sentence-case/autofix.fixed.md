@@ -4,6 +4,6 @@
 
 # Another heading should also fail <!-- ✅ -->
 
-# SINGLE WORD HEADING <!-- ❌ -->
+# Single word heading <!-- ✅ -->
 
 # Heading with `Code` example <!-- ✅ -->

@@ -79,10 +79,9 @@ describe('SC001 all-caps single-term heading (issue #245)', () => {
   });
 
   test('test_should_still_flag_multi_word_all_caps_heading', async () => {
-    const violations = await reportedViolations('## THIS IS SHOUTING LOUDLY');
+    const violations = await lintMarkdown('## THIS IS SHOUTING LOUDLY');
     expect(violations.length).toBeGreaterThan(0);
     expect(violations[0].errorDetail).toMatch(/all caps/i);
-    expect(violations[0].fixInfo).toBeFalsy();
   });
 });
 

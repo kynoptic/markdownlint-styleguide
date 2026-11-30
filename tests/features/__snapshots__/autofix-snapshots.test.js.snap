@@ -280,7 +280,7 @@ exports[`Autofix snapshot tests sentence-case-heading rule sentence-case-heading
 
 # Another heading should also fail <!-- ❌ -->
 
-# SINGLE WORD HEADING <!-- ❌ -->
+# Single word heading <!-- ❌ -->
 
 # Heading with \`Code\` example <!-- ❌ -->
 ",

@@ -10,6 +10,7 @@
 
 import { isAcronym } from '../shared-heuristics.js';
 import {
+  ambiguousTerms,
   camelCaseExemptions,
   casingTerms,
   mcMacNamePattern,
@@ -213,10 +214,17 @@ function isAcronymShaped(text) {
  * but the fix guard withholds any candidate that recases it unless the
  * configuration sets that casing (#343).
  *
+ * The acronym-shape protection applies only inside mixed-case text, so the
+ * caller turns it off for a span that is all caps as a whole. It also skips a
+ * token the built-in or configured term lists already case (`PATCH`, a #305
+ * SemVer term), which follows its list instead.
+ *
  * @param {string} token A whitespace-delimited token from the source text.
+ * @param {Object} specialCasedTerms Map of lowercase terms to their proper casing.
+ * @param {boolean} protectAcronymShapes False when the whole span is all caps.
  * @returns {boolean} True when no fix may change the token's casing.
  */
-function hasCasingSensitiveShape(token) {
+function hasCasingSensitiveShape(token, specialCasedTerms, protectAcronymShapes) {
   const core = token.replace(IDENTIFIER_AFFIX_LEAD, '').replace(IDENTIFIER_AFFIX_TRAIL, '');
   if (core === '') {
     return false;
@@ -225,11 +233,15 @@ function hasCasingSensitiveShape(token) {
     FILE_EXTENSION_PATTERN.test(core) ||
     (core.match(/\//g) || []).length >= 2 ||
     PATH_PREFIX_PATTERN.test(token);
-  return (
-    INTRAWORD_UNDERSCORE_PATTERN.test(core) ||
-    isPath ||
-    [core, ...core.split(/[/-]/)].some(isAcronymShaped)
-  );
+  if (INTRAWORD_UNDERSCORE_PATTERN.test(core) || isPath) {
+    return true;
+  }
+  const key = core.toLowerCase();
+  const isListedTerm = specialCasedTerms[key] !== undefined || Object.hasOwn(ambiguousTerms, key);
+  if (!protectAcronymShapes || isListedTerm) {
+    return false;
+  }
+  return [core, ...core.split(/[/-]/)].some(isAcronymShaped);
 }
 
 /**
@@ -337,15 +349,19 @@ function configuredPhraseWords(tokens, specialCasedTerms) {
  *
  * @param {string} text The span to scan.
  * @param {Object} [specialCasedTerms={}] Map of lowercase terms to their proper casing.
+ * @param {{protectAcronymShapes?: boolean}} [options] Set protectAcronymShapes to
+ *   false when the whole span is all caps, so its words may be sentence-cased.
  * @returns {Array<{token: string, index: number, allowed: string[]}>} The protected tokens.
  */
-export function exemptCodeTokens(text, specialCasedTerms = {}) {
+export function exemptCodeTokens(text, specialCasedTerms = {}, options = {}) {
+  const protectAcronymShapes = options.protectAcronymShapes !== false;
   const tokens = text.split(/\s+/).filter((token) => token !== '');
   const phraseWords = configuredPhraseWords(tokens, specialCasedTerms);
 
   return tokens
     .map((token, index) => ({ token, index }))
-    .filter(({ token }) => isExemptCodeToken(token) || hasCasingSensitiveShape(token))
+    .filter(({ token }) =>
+      isExemptCodeToken(token) || hasCasingSensitiveShape(token, specialCasedTerms, protectAcronymShapes))
     .map(({ token, index }) => {
       const { lead, trail } = splitTokenAffixes(token);
       const allowed = [token];

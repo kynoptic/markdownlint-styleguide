@@ -6,7 +6,7 @@
  */
 
 import { createSafeFixInfo } from '../autofix-safety.js';
-import { stripLeadingSymbols } from './case-classifier.js';
+import { isAllCapsHeading, prepareTextForValidation, stripLeadingSymbols } from './case-classifier.js';
 import { escapeRegExp } from '../shared-utils.js';
 import { contextualAllCapsTerms } from '../shared-constants.js';
 import { exemptCodeTokens, splitTokenAffixes } from './word-validators.js';
@@ -36,14 +36,18 @@ const INTERNAL_TOKEN_PATTERN = /__P_\d+__|__PRESERVED_\d+__/i;
  * @param {string} originalText The text the fix would replace.
  * @param {string} fixedText The replacement text.
  * @param {Object} specialCasedTerms Map of lowercase terms to their proper casing.
+ * @param {boolean} [allCapsSpan=false] True when the span is all caps as a whole,
+ *   which turns off the acronym-shape protection so its words can be fixed.
  * @returns {boolean} True when the fix must be discarded.
  */
-function isCorruptingFix(originalText, fixedText, specialCasedTerms) {
+function isCorruptingFix(originalText, fixedText, specialCasedTerms, allCapsSpan = false) {
   if (INTERNAL_TOKEN_PATTERN.test(fixedText)) {
     return true;
   }
 
-  const protectedTokens = exemptCodeTokens(originalText, specialCasedTerms);
+  const protectedTokens = exemptCodeTokens(originalText, specialCasedTerms, {
+    protectAcronymShapes: !allCapsSpan
+  });
   if (protectedTokens.length === 0) {
     return false;
   }
@@ -58,6 +62,25 @@ function isCorruptingFix(originalText, fixedText, specialCasedTerms) {
   }
 
   return protectedTokens.some(({ allowed, index }) => !allowed.includes(fixedTokens[index]));
+}
+
+/**
+ * Decides whether a span is all caps as a whole, with the same call its
+ * validator makes: a heading passes its cleaned text to isAllCapsHeading, and
+ * bold text does not (#343).
+ *
+ * @param {string} text The heading or bold span.
+ * @param {boolean} isHeading True for a heading, false for bold text.
+ * @returns {boolean} True when the validator treats the span as all caps.
+ */
+function isAllCapsSpan(text, isHeading) {
+  const prepared = prepareTextForValidation(text);
+  if (!prepared) {
+    return false;
+  }
+  return isHeading ?
+    isAllCapsHeading(prepared.words, prepared.cleanedText) :
+    isAllCapsHeading(prepared.words);
 }
 
 /**
@@ -240,7 +263,7 @@ export function buildHeadingFix(line, text, specialCasedTerms, safetyConfig, amb
   const prefixLength = match[1].length + match[2].length;
   const fixedText = toSentenceCase(text, specialCasedTerms, ambiguousTerms);
 
-  if (!fixedText || isCorruptingFix(text, fixedText, specialCasedTerms)) {
+  if (!fixedText || isCorruptingFix(text, fixedText, specialCasedTerms, isAllCapsSpan(text, true))) {
     return undefined;
   }
 
@@ -278,7 +301,10 @@ export function buildBoldTextFix(line, originalBoldText, fixedBoldText, safetyCo
   const boldPattern = `**${originalBoldText}**`;
   const boldIndex = line.indexOf(boldPattern, startIndex);
 
-  if (boldIndex === -1 || isCorruptingFix(originalBoldText, fixedBoldText, specialCasedTerms)) {
+  if (
+    boldIndex === -1 ||
+    isCorruptingFix(originalBoldText, fixedBoldText, specialCasedTerms, isAllCapsSpan(originalBoldText, false))
+  ) {
     return undefined;
   }
 

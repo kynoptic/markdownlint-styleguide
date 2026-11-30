@@ -360,6 +360,35 @@ describe('a fix never lowercases an acronym-shaped token', () => {
   });
 });
 
+describe('an all-caps heading or bold span is still sentence-cased', () => {
+  // The acronym-shape protection applies only inside mixed-case text. When the
+  // whole span is all caps, the all-caps violation covers it and the fix runs.
+  test.each([
+    ['## THIS IS SHOUTING LOUDLY', '## This is shouting loudly'],
+    ['# SINGLE WORD HEADING', '# Single word heading'],
+    ['- **COMMON PATTERNS REFERENCE** here', '- **Common patterns reference** here']
+  ])('GIVEN the all-caps span %s WHEN autofixed THEN it is sentence-cased', async (input, expected) => {
+    expect(await autofix(input)).toBe(expected);
+  });
+
+  // A built-in term list decides its own casing: PATCH is a #305 SemVer term
+  // and normalizes, rather than being kept as an acronym.
+  test('GIVEN a built-in ambiguous term in caps WHEN autofixed THEN it follows its term list', async () => {
+    expect(await autofix('## Understanding PATCH Releases')).toBe('## Understanding patch releases');
+  });
+
+  // Inside mixed-case text the protection still holds.
+  test.each([
+    '### XYZ-4.1 family — GA 2031-01-09',
+    '# FY31 team goals',
+    '##### ZORBA Directory Information',
+    '## Configure ACME/BETA Access',
+    '## Configure ZETA/OMEGA Roles'
+  ])('GIVEN the mixed-case line %s WHEN autofixed THEN it is left untouched', async (input) => {
+    expect(await autofix(input)).toBe(input);
+  });
+});
+
 describe('the corrupting-fix guard', () => {
   const line = '- **Configure useEffect Now** and more';
   const original = 'Configure useEffect Now';
@@ -494,7 +523,7 @@ describe('the guard reads the fixer\'s dictionary lookup, not the reporters\'', 
     });
 });
 
-describe('the limits this change does not reach', () => {
+describe('shapes the identifier exemption misses stay protected', () => {
   // Enumerated rather than described in a comment, so a later change that widens
   // the exemption or reworks emphasis preservation fails here and has to say so.
   // These shapes used to be lowercased because the identifier exemption reads a
