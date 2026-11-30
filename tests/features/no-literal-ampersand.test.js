@@ -82,6 +82,20 @@ function runRuleWithConfig(markdown, config) {
   return errors;
 }
 
+/**
+ * Lint markdown through markdownlint so the rule receives real parser tokens.
+ * @param {string} markdown - Markdown content
+ * @returns {Promise<Array<[number, boolean]>>} Line number and whether a fix is offered, per violation
+ */
+async function lintFixes(markdown) {
+  const results = await lint({
+    strings: { 'test.md': markdown },
+    customRules: [noLiteralAmpersandRule],
+    config: { default: false, 'no-literal-ampersand': true }
+  });
+  return results['test.md'].map((e) => [e.lineNumber, e.fixInfo !== null]);
+}
+
 describe('no-literal-ampersand rule', () => {
   const fixturesDir = path.resolve(__dirname, '../fixtures/no-literal-ampersand');
   const passingFixture = path.join(fixturesDir, 'passing.fixture.md');
@@ -417,39 +431,41 @@ function test() {
       expect(errors[0].fixInfo).toMatchObject({ editColumn: 21, insertText: 'and' });
     });
 
-    describe('a quotation spanning three or more lines', () => {
-      test('should withhold fixInfo when a line starts inside a quotation opened earlier', () => {
-        const errors = runRuleWithContent('He said "foo\nbar & baz\nqux" end.');
-
-        expect(errors.map((e) => [e.lineNumber, e.fixInfo])).toEqual([[2, undefined]]);
+    describe('a quotation spanning several lines of one paragraph', () => {
+      // These lint through markdownlint so the rule sees real paragraph tokens.
+      test('should withhold fixInfo when a line starts inside a quotation opened earlier', async () => {
+        expect(await lintFixes('He said "foo\nbar & baz\nqux" end.')).toEqual([[2, false]]);
       });
 
-      test('should withhold fixInfo on every middle line of a four-line quotation', () => {
-        const errors = runRuleWithContent('He said "foo\nbar & baz\nmore & less\nqux" end.');
-
-        expect(errors.map((e) => [e.lineNumber, e.fixInfo])).toEqual([
-          [2, undefined],
-          [3, undefined]
+      test('should withhold fixInfo on every middle line of a four-line quotation', async () => {
+        expect(await lintFixes('He said "foo\nbar & baz\nmore & less\nqux" end.')).toEqual([
+          [2, false],
+          [3, false]
         ]);
       });
 
-      test('should keep fixInfo when the quotation closed on an earlier line', () => {
-        const errors = runRuleWithContent('He said "foo\nbar" end.\nCats & dogs.');
-
-        expect(errors.map((e) => e.lineNumber)).toEqual([3]);
-        expect(errors[0].fixInfo).toMatchObject({ editColumn: 6, insertText: 'and' });
+      test('should keep fixInfo when the quotation closed on an earlier line', async () => {
+        expect(await lintFixes('He said "foo\nbar" end.\nCats & dogs.')).toEqual([[3, true]]);
       });
 
-      // A stray unmatched quote must not reach past the end of its block.
+      test('should withhold fixInfo when a list paragraph continues on a deeply indented line', async () => {
+        // The 4-space line is a paragraph continuation, not indented code, so
+        // the quotation stays open through it.
+        const markdown = '- item says "foo\n    bar\n  baz & qux\n  end" tail.';
+
+        expect(await lintFixes(markdown)).toEqual([[3, false]]);
+      });
+
+      // A stray unmatched quote must not reach past its own paragraph.
       test.each([
         ['a blank line', 'He said "foo bar.\n\nCats & dogs.', 3],
         ['fenced code', 'He said "foo bar.\n```\ncode\n```\nCats & dogs.', 5],
-        ['front matter', '---\ntitle: "x\n---\nCats & dogs.', 4]
-      ])('should keep fixInfo when %s ends the stray quote\'s block', (_boundary, markdown, line) => {
-        const errors = runRuleWithContent(markdown);
-
-        expect(errors.map((e) => e.lineNumber)).toEqual([line]);
-        expect(errors[0].fixInfo).toMatchObject({ editColumn: 6, insertText: 'and' });
+        ['front matter', '---\ntitle: "x\n---\nCats & dogs.', 4],
+        ['a heading', '# A 12" display\nDogs & cats.', 2],
+        ['a list item', '- Use a 5" ruler\n- Dogs & cats are pets', 2],
+        ['a table row', '| a | b |\n|---|---|\n| 5" | x |\n| Dogs & cats | y |', 4]
+      ])('should keep fixInfo when the stray quote is cut off by %s', async (_boundary, markdown, line) => {
+        expect(await lintFixes(markdown)).toEqual([[line, true]]);
       });
     });
 

@@ -263,44 +263,45 @@ function collectVerbatimSpans(line, context, lineIndex) {
 }
 
 /**
- * Find the lines whose ampersand fixes must be withheld because the line may
- * sit inside a quotation (#350).
+ * Find the lines that start inside a quotation an earlier line of the same
+ * paragraph left open (#350).
  *
  * Quote pairing is per line, so a quotation wrapped across lines earns no
  * exemption and its ampersands are still reported. Rewriting them would edit
- * quoted text, so a line that opens a quote it does not close, or that starts
- * inside a quote an earlier line left open, gets no fix. The open-quote state
- * is carried line to line in document order, with quotes counted by the same
- * census as the exemption, and resets at a blank line and inside fenced code
- * or front matter, so a stray quote cannot reach past its own block.
+ * quoted text, so such a line gets no fix. Only a paragraph can continue a
+ * quotation onto its next line, so the open-quote state is carried across the
+ * lines of one paragraph token from markdownlint's parser and nowhere else.
+ * Quotes are counted by the same census as the exemption.
  *
  * @param {string[]} lines - Document lines.
  * @param {import('./shared-context.js').LineContext} context - Shared context map.
- * @returns {Set<number>} Zero-based indexes of lines whose fixes are withheld.
+ * @param {import('markdownlint').MicromarkToken[]} tokens - Parser tokens for the document.
+ * @returns {Set<number>} Zero-based indexes of lines that start inside a quotation.
  */
-function collectFixWithheldLines(lines, context) {
+function collectQuoteContinuationLines(lines, context, tokens) {
   /** @type {Set<number>} */
-  const withheld = new Set();
-  let quoteOpen = false;
+  const continuation = new Set();
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const isBoundary = !line.trim() || context.isInFencedCode(i) || context.isInFrontmatter(i);
-    if (isBoundary) {
-      quoteOpen = false;
+  /** @param {import('markdownlint').MicromarkToken} token - Token to search. */
+  const visit = (token) => {
+    if (token.type !== 'paragraph') {
+      token.children.forEach(visit);
+      return;
     }
-    // A line with no quote cannot change the state, so skip deriving its spans.
-    const hasUnclosedQuote =
-      line.includes('"') && collectVerbatimSpans(line, context, i).hasUnclosedQuote;
-    if (quoteOpen || hasUnclosedQuote) {
-      withheld.add(i);
+    let quoteOpen = false;
+    for (let i = token.startLine - 1; i < token.endLine; i++) {
+      if (quoteOpen) {
+        continuation.add(i);
+      }
+      // A line with no quote cannot change the state, so skip deriving its spans.
+      if (lines[i].includes('"') && collectVerbatimSpans(lines[i], context, i).hasUnclosedQuote) {
+        quoteOpen = !quoteOpen;
+      }
     }
-    if (!isBoundary) {
-      quoteOpen = quoteOpen !== hasUnclosedQuote;
-    }
-  }
+  };
+  tokens.forEach(visit);
 
-  return withheld;
+  return continuation;
 }
 
 /**
@@ -468,7 +469,11 @@ function noLiteralAmpersand(params, onError) {
 
   const lines = params.lines;
   const context = buildLineContext(lines);
-  const fixWithheldLines = collectFixWithheldLines(lines, context);
+  const quoteContinuationLines = collectQuoteContinuationLines(
+    lines,
+    context,
+    params.parsers?.micromark?.tokens || []
+  );
 
   for (let i = 0; i < lines.length; i++) {
     const lineNumber = i + 1;
@@ -491,7 +496,7 @@ function noLiteralAmpersand(params, onError) {
 
     // One derivation per line, read by both the ampersand decision and the
     // quote census inside it.
-    const { spans } = collectVerbatimSpans(line, context, i);
+    const { spans, hasUnclosedQuote } = collectVerbatimSpans(line, context, i);
 
     // Find all ampersands in the line
     for (let pos = 0; pos < line.length; pos++) {
@@ -501,7 +506,7 @@ function noLiteralAmpersand(params, onError) {
           // (#350); withhold the fix rather than rewrite quoted text, and
           // never build it, so telemetry cannot log it as applied.
           let safeFixInfo;
-          if (!fixWithheldLines.has(i)) {
+          if (!hasUnclosedQuote && !quoteContinuationLines.has(i)) {
             const basicFixInfo = {
               editColumn: pos + 1,
               deleteCount: 1,
