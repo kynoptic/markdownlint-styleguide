@@ -29,4 +29,8 @@ describe('headingToAnchor', () => {
     expect(headingToAnchor('Alpha\tBeta')).toBe('alphabeta');
     expect(headingToAnchor('Alpha \t Beta')).toBe('alpha--beta');
   });
+
+  test('test_should_keep_edge_hyphens_when_edge_punctuation_is_stripped', () => {
+    expect(headingToAnchor('— Alpha —')).toBe('-alpha-');
+  });
 });
