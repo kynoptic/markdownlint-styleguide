@@ -17,6 +17,7 @@
 
 import {
   validateString,
+  validateNonNegativeNumber,
   validateConfig,
   logValidationErrors,
   createMarkdownlintLogger,
@@ -317,11 +318,17 @@ function dateTimeConsistency(params, onError) {
     return;
   }
 
+  // markdownlint passes this rule's own settings object; the nested keys cover
+  // callers that pass a whole config. Without the final fallback, every setting
+  // was silently ignored under markdownlint.
+  const scopedConfig =
+    params.config && typeof params.config === 'object' ? params.config : {};
   const rawConfig =
-    params.config?.['date-time-consistency'] || params.config?.DTC001 || {};
+    scopedConfig['date-time-consistency'] || scopedConfig.DTC001 || scopedConfig;
 
   const schema = {
     timezone: validateString,
+    defaultYear: validateNonNegativeNumber,
   };
   const validation = validateConfig(rawConfig, schema, 'date-time-consistency');
   if (!validation.isValid) {

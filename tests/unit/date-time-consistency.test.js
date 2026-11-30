@@ -153,6 +153,30 @@ describe('default year', () => {
   });
 });
 
+// markdownlint hands a rule its own settings object, not the whole config, so
+// these go through the real lint path rather than calling a helper directly.
+describe('configured settings', () => {
+  it('should use the configured default year when the year is omitted', async () => {
+    const errors = await run('Meet on Monday, January 1.\n', { defaultYear: 2031 });
+    expect(errors).toHaveLength(1);
+    expect(errors[0].errorDetail).toContain('January 1 2031 is a Wednesday');
+    expect(errors[0].errorDetail).toContain('assuming year 2031');
+  });
+
+  it('should judge clock changes in the configured timezone', async () => {
+    const content = 'Call on Sunday, March 29, 2026 at 1:30 AM GMT.\n';
+    const london = await run(content, { timezone: 'Europe/London' });
+    expect(london).toHaveLength(1);
+    expect(london[0].errorDetail).toContain('does not exist on this date');
+    expect(london[0].fixInfo == null).toBe(true);
+  });
+
+  it('should not report a London clock change under the default timezone', async () => {
+    const content = 'Call on Sunday, March 29, 2026 at 1:30 AM GMT.\n';
+    expect(await run(content)).toHaveLength(0);
+  });
+});
+
 describe('abbreviated and ordinal forms', () => {
   it('should handle abbreviated month and weekday names', async () => {
     const errors = await run('Thu, Nov 15, 2025 is the date.\n');
