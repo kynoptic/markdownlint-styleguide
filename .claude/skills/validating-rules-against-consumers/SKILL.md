@@ -20,7 +20,8 @@ These hold for the whole task:
 - **A copy inside this repo lints zero files and reports clean.** Consumers set `"gitignore": true`, this repo ignores `.tmp/`, and markdownlint-cli2 then skips every file and prints `Summary: 0 error(s)`. Put copies under `~/.cache/markdownlint-styleguide/consumers/`, and treat any run whose `Linting: N file(s)` line shows 0 as broken, not clean.
 - **`npm run validate:external` is not "what the consumer sees".** It runs five rules (SC001, BCE001, BU001, DL001, NLA001) with default options, ignores each consumer's `specialTerms`, `properNouns`, and preset, and skips ELI001 and DTC001. Use it for a broad first pass. It reads `.markdownlint-styleguide-validation.jsonc` from the working folder or the nearest parent, and the tracked copy at the repo root points at `tests/fixtures`; to scan consumers, run it from the copies' parent folder with an untracked config there, so consumer paths never land in a tracked file.
 - **Check what a consumer extends before blaming a rule.** `config.extends` must name a flat preset, `markdownlint-styleguide/<basic|recommended|strict>-markdownlint.jsonc`. A `*-config.jsonc` target nests its rules under `config`, so none of the preset loads and every default rule runs (MD013 at 80 columns among them). Report a consumer on the broken form to the user rather than measuring through it.
-- **Resolve settings the way markdownlint does.** Use markdownlint's `readConfig` with the copy's `node_modules/markdownlint-styleguide` symlinked to the checkout under test, so `extends` resolves; hand-merging presets gets `extends` wrong. A rule the resolved config never names runs with its defaults (`?? true`), as markdownlint runs it.
+- **Lint what the consumer lints.** Run the arguments of the consumer's own `lint:md` script, not a blanket `"**/*.md"`: one consumer's script lints three folders, and a blanket glob read several times as many files and buried it in thousands of reports its CI never sees. A script with no arguments uses the globs in its `.markdownlint-cli2.jsonc`.
+- **Resolve settings the way markdownlint does.** Use markdownlint's `readConfig` with the copy's `node_modules/markdownlint-styleguide` symlinked to the checkout under test, so `extends` resolves; hand-merging presets gets `extends` wrong. `readConfig` rejects a `.jsonc` file unless it is given a parser, so pass `jsonc-parser`'s `parse` (a dependency of this repo). A rule the resolved config never names runs with its defaults (`?? true`), as markdownlint runs it.
 - **Consumer file names contain spaces.** Count report lines with `^.+\.md:[0-9]+`; a `^[^ ]+` match silently undercounts. Cross-check: parsed lines must equal the `Summary: N error(s)` figure for the same run.
 - **Local consumer checkouts are often behind or dirty.** Fetch, then export the remote's `main`; never lint or edit the working checkout. A folder whose `.git` is a file is a worktree of another consumer, so skip it as a duplicate. Archived repos export fine.
 - **One consumer can crash a rule** (a heading word that reaches a regex unescaped, for example). Wrap each lint in try/catch so the comparison finishes, and report the crash as a finding.
@@ -46,12 +47,12 @@ mkdir -p ~/.cache/markdownlint-styleguide/consumers/<name>
 tar -xf ~/.cache/markdownlint-styleguide/consumers/<name>.tar -C ~/.cache/markdownlint-styleguide/consumers/<name>
 ```
 
-Then point the copy at the checkout under test, and lint with the checkout's own markdownlint-cli2 from inside the copy:
+Then point the copy at the checkout under test, and lint with the checkout's own markdownlint-cli2 from inside the copy, passing the arguments of the consumer's `lint:md` script (`<lint-md-args>`):
 
 ```bash
 mkdir -p <copy>/node_modules
 ln -s <checkout> <copy>/node_modules/markdownlint-styleguide
-node <checkout>/node_modules/markdownlint-cli2/markdownlint-cli2-bin.mjs "**/*.md" "#node_modules"
+node <checkout>/node_modules/markdownlint-cli2/markdownlint-cli2-bin.mjs <lint-md-args>
 ```
 
 Save each consumer's output to a log beside the copies, and record its `Linting:` and `Summary:` lines.
@@ -67,8 +68,8 @@ Save each consumer's output to a log beside the copies, and record its `Linting:
 
 1. Lint every copy with its own settings (above).
 2. Run `--fix` on a second copy of each (`cp -Rc`), diff it against the first, and lint the fixed copy again. The diff shows unsafe edits; the re-lint shows fixes that leave a violation they can't clear.
-3. Classify each report as a true hit, a false positive, or ambiguous, reading the surrounding lines rather than only the message.
-4. Hunt false negatives on purpose, because an empty report proves nothing. For each rule, search the copies for the shape it exists to catch and subtract what it reported; read every remaining hit:
+3. Classify each report as a true hit, a false positive, or ambiguous. Group reports by the flagged word or term first, since a repeated term exposes a class faster than reading reports one by one, then read the source line at the reported `file:line` for any group in doubt: BCE001's `Context` holds only the flagged token, not the sentence around it.
+4. Hunt false negatives on purpose, because an empty report proves nothing. For each rule, search the copies for the shape it exists to catch and subtract what it reported; read every remaining hit. Before calling a hit a miss, check `docs/rules.md`: some skips are deliberate (NLA001 skips headings, SC001 skips words in parentheses and a README's first line). A file the linter reported nothing on can't be told apart from one it never read, so state what share of the linted files the search covered. Link reference definitions (`[label]: https://…`) are not bare URLs:
 
    | Rule | Search for |
    |------|-----------|
@@ -80,7 +81,8 @@ Save each consumer's output to a log beside the copies, and record its `Linting:
    | ELI001 | List markers with nothing after them |
    | DTC001 | Weekday-and-date pairs, `EST`/`EDT` beside dates, UTC offsets |
 
-5. Write the findings up per rule as count, shape, and how many consumers show it.
+5. Reproduce each suspected class with invented text of the same shape, linted with this checkout's rules and a flat preset, outside any consumer. Accept a class only when the invented case behaves like the consumer's; drop or rework one that comes out clean, because the consumer's line differs from your shape in a way that matters.
+6. Write the findings up per rule as count, shape, and how many consumers show it. Separate rule bugs from findings a consumer settles in its own config (a product or model name for its `properNouns`) and from real problems in the consumer's documents.
 
 ### Differential
 
