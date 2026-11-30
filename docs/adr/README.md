@@ -43,8 +43,10 @@ Files are named `adr-NNN-short-title.md` where:
 - [ADR-002: Native ESM distribution](adr-002-native-esm-distribution.md) -
   Eliminating Babel transpilation in favor of native ES modules
 - [ADR-003: Automated dependency updates](adr-003-automated-dependency-updates.md) -
-  Renovate-based automation for dependency management
+  Renovate-based automation for dependency management (superseded by ADR-006)
 - [ADR-004: v1.7.0 refactoring initiative](adr-004-refactoring-2025.md) -
   Architectural decisions from the modular decomposition refactor
 - [ADR-005: Shared line-scanning context helper](adr-005-shared-line-scanning-context.md) -
   Centralized document context detection shared across rules
+- [ADR-006: Manual dependency updates](adr-006-manual-dependency-updates.md) -
+  Manual updates with GitHub vulnerability alerts and CI security checks

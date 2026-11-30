@@ -6,6 +6,8 @@ Engineering record — refactors, internal tooling, build changes, ADRs, depende
 
 Single-derivation rewrites behind the rule fixes, a withholding SC001 fix guard, stricter commit and PR gates, test tooling fixes, and dev dependency updates.
 
+- **Removed Renovate in favor of manual dependency updates.** Its workflow needed a token the re-created repository lacked; GitHub vulnerability alerts and the CI security job now flag vulnerable dependencies.
+- **ADR-006: Manual dependency updates with vulnerability alerts** — see `docs/adr/adr-006-manual-dependency-updates.md`
 - **Batched ESLint, globals, and lint-staged updates into one lockfile regeneration.** One regeneration replaced three conflicting merges, and the security overrides survived byte-identical.
 - **Most of the lockfile churn is upstream regeneration, not a chosen change.** The lint-staged update drops `listr2`, and ESLint's `file-entry-cache` bump moves `keyv` to version 5, which swaps `json-buffer` for `@keyv/serialize`.
 - **The osv-scanner in CI, not `npm run security`, gates dev dependencies.** `npm run security` runs `npm audit --omit=dev`, so it cannot see `devDependencies`; osv-scanner reads the whole `package-lock.json`.

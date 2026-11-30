@@ -12,7 +12,7 @@
 
 - [Rule catalogue](rules.md) — rule IDs, options, and examples
 - [Autofix telemetry](telemetry.md) — telemetry system for tuning safety heuristics
-- [Dependency management](dependency-management.md) — Renovate configuration
+- [Dependency management](dependency-management.md) — manual updates, vulnerability alerts, and CI security checks
 
 ## Explanation
 
