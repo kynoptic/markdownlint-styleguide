@@ -13,7 +13,7 @@ A new git worktree runs no hooks until `.husky/_` exists, because `core.hooksPat
 
 - Kebab-case rule filenames. Named exports for utilities. 2-space indent.
 - JSDoc typedefs for public rule helpers.
-- `docs/configuration.md` documents the preset tiers (`*-config.jsonc`) by hand, so update it when a preset changes.
+- `docs/configuration.md` documents the preset tiers (`*-markdownlint.jsonc` and their `*-config.jsonc` twins) by hand, so update it when a preset changes.
 
 ## Rules and testing
 
