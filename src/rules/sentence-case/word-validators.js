@@ -177,14 +177,17 @@ export function isExemptCodeToken(token) {
 /**
  * Token shapes whose casing is meaningful to a machine rather than to a reader:
  * an underscore between two word characters (`MAX_RETRY_COUNT`,
- * `easy_Anti_Cheat`) or a path. A token is a path only when it ends in a real
- * file extension (`README.md`, `src/Main.js`), contains two or more slashes
+ * `easy_Anti_Cheat`) or a path. A token is a path only when it ends in a file
+ * extension (`README.md`, `Report.tex`), contains two or more slashes
  * (`docs/Guides/Setup`), or starts with `./`, `../`, `~/` or `/`. A single-slash
  * pair of words (`Files/Folders`, `And/Or`) is prose.
+ *
+ * A file extension is a dot followed by one to six letters or digits, starting
+ * with a letter. The character before the dot must not be a digit, which keeps
+ * a version-like token such as `1.X` out of the rule.
  */
 const INTRAWORD_UNDERSCORE_PATTERN = /[\p{L}\p{N}]_+[\p{L}\p{N}]/u;
-const FILE_EXTENSION_PATTERN =
-  /[\p{L}\p{N}_-]\.(?:md|mdx|markdown|txt|rst|adoc|json|jsonc|ya?ml|toml|ini|cfg|conf|env|xml|csv|tsv|sql|html?|css|scss|sass|less|[cm]?js|jsx|[cm]?ts|tsx|vue|svelte|py|rb|go|rs|java|kt|swift|c|h|cpp|hpp|cs|php|pl|sh|bash|zsh|ps1|bat|lua|ex|exs|erl|hs|scala|clj|dart|lock|log|pdf|docx?|xlsx?|pptx?|png|jpe?g|gif|svg|webp|mp4|mov|zip|tar|gz|ipynb|gradle|tf|proto|graphql|wasm)$/iu;
+const FILE_EXTENSION_PATTERN = /[\p{L}_-]\.[A-Za-z][A-Za-z0-9]{0,5}$/u;
 const PATH_PREFIX_PATTERN = /^[^\p{L}\p{N}_.~/]*(?:\.{1,2}\/|~\/|\/)[^\s/]/u;
 
 /**

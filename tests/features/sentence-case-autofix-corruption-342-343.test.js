@@ -263,6 +263,10 @@ describe('a fix never changes the casing of an underscore, path or filename toke
   test.each([
     '## Read src/My_Module_Name.js Carefully',
     '## Read src/Main.js Carefully',
+    '## Edit Report.tex Today',
+    '## Open Notes.vim Now',
+    '## Build Project.cmake Now',
+    '## Load Data.r Now',
     '## Open docs/Guides/Setup Now',
     '## Open ./Docs Now',
     '## Open ~/Notes Now',
@@ -287,9 +291,9 @@ describe('a fix never changes the casing of an underscore, path or filename toke
 });
 
 describe('a single-slash pair of ordinary words is prose, not a path', () => {
-  // Only a real file extension, two or more slashes, or a leading `./`, `../`,
-  // `~/` or `/` marks a token as a path. A pair like `Files/Folders` is prose
-  // and is sentence-cased like any other word.
+  // A file extension, two or more slashes, or a leading `./`, `../`, `~/` or
+  // `/` marks a token as a path. A pair like `Files/Folders` is prose and is
+  // sentence-cased like any other word.
   test.each([
     ['## Manage Files/Folders', '## Manage files/folders'],
     ['## Handling Schema/Model Changes', '## Handling schema/model changes'],
