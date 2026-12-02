@@ -1051,6 +1051,23 @@ See [Theft](#theft-host-hardening-does-not-close-it) for details.
         'Heading anchor "#theft-host-hardening-does-not-close-it" not found in current file'
       );
     });
+
+    // GitHub's Markdown API and Gitea's renderer both give this heading the id
+    // "alpha--beta-gamma": the en dash goes, and each space keeps its hyphen.
+    test('gives each space around a stripped en dash its own hyphen', () => {
+      const markdown = `
+## Alpha – Beta gamma
+
+See [Alpha](#alpha--beta-gamma) and [the collapsed form](#alpha-beta-gamma).
+`;
+
+      const errors = runRuleWithContent(markdown, testFile);
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0].detail).toContain(
+        'Heading anchor "#alpha-beta-gamma" not found in current file'
+      );
+    });
   });
 
   // Expected slugs below were checked against the published github-slugger 2.0.0.
