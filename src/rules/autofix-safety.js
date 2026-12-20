@@ -437,7 +437,7 @@ export function createSafeFixInfo(originalFixInfo, ruleType, original, fixed, co
         reason: corruption.reason,
         heuristics: safetyCheck.heuristics,
         file: context.file,
-        line: context.line
+        line: context.lineNumber
       });
       return null;
     }
@@ -461,7 +461,7 @@ export function createSafeFixInfo(originalFixInfo, ruleType, original, fixed, co
         reason: 'Advanced analysis indicates not code (confidence < 0.3)',
         heuristics: safetyCheck.heuristics,
         file: context.file,
-        line: context.line
+        line: context.lineNumber
       });
 
       return null;
@@ -484,7 +484,7 @@ export function createSafeFixInfo(originalFixInfo, ruleType, original, fixed, co
     heuristics: safetyCheck.heuristics,
     ambiguityInfo: safetyCheck.ambiguityInfo,
     file: context.file,
-    line: context.line
+    line: context.lineNumber
   });
 
   // Record needs-review items to the global reporter

@@ -32,7 +32,7 @@ describe('telemetry package export', () => {
 
     const decisions = telemetry.getData().decisions;
     expect(decisions).toEqual([
-      expect.objectContaining({ rule: 'sentence-case', original: 'Widget Setup Guide', fixed: 'Widget setup guide' })
+      expect.objectContaining({ rule: 'sentence-case', original: 'Widget Setup Guide', fixed: 'Widget setup guide', file: 'guide.md', line: 1 })
     ]);
   });
 });
