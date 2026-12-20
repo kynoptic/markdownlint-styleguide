@@ -9,6 +9,7 @@ Autofix telemetry exposes safety heuristic performance, revealing which heuristi
 Telemetry is disabled by default with zero performance overhead. Initialize telemetry in your linting workflow to enable it. Import it from `markdownlint-styleguide/telemetry`, the module the rules record into:
 
 ```javascript
+import fs from 'node:fs';
 import { initTelemetry } from 'markdownlint-styleguide/telemetry';
 
 // Enable telemetry
