@@ -673,6 +673,33 @@ describe('init.cjs', () => {
       expect(fs.existsSync(path.join(tempDir, '.gitea'))).toBe(false);
     });
 
+    it('should set the CI Node version to the major of package.json engines.node', () => {
+      // A copy of the script beside a package.json that declares a different
+      // engines.node shows the version is read from that field, not hard-coded.
+      const pkgRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mdsg-engines-'));
+      try {
+        fs.mkdirSync(path.join(pkgRoot, 'scripts'));
+        fs.copyFileSync(scriptPath, path.join(pkgRoot, 'scripts', 'init.cjs'));
+        fs.symlinkSync(path.resolve('templates'), path.join(pkgRoot, 'templates'), 'dir');
+        fs.symlinkSync(path.resolve('node_modules'), path.join(pkgRoot, 'node_modules'), 'dir');
+        fs.writeFileSync(
+          path.join(pkgRoot, 'package.json'),
+          JSON.stringify({ engines: { node: '>=26.1.0' } }),
+          'utf8'
+        );
+
+        execSync('node ' + path.join(pkgRoot, 'scripts', 'init.cjs') + ' --preset recommended --github-action', {
+          encoding: 'utf8',
+          cwd: tempDir,
+        });
+
+        const workflow = fs.readFileSync(path.join(tempDir, '.github', 'workflows', 'markdown-lint.yml'), 'utf8');
+        expect(workflow).toContain("node-version: '26'");
+      } finally {
+        fs.rmSync(pkgRoot, { recursive: true, force: true });
+      }
+    });
+
     it('should write the workflow to .gitea/workflows when that folder exists', () => {
       // Gitea Actions skips .github/workflows whenever .gitea/workflows exists.
       fs.mkdirSync(path.join(tempDir, '.gitea', 'workflows'), { recursive: true });

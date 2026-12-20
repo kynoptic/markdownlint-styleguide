@@ -342,7 +342,19 @@ function configureExtensions(projectRoot, dryRun) {
   return true;
 }
 
+// The workflow runs the Node major this package declares in engines.node, so CI
+// uses a runtime the package supports.
+function nodeMajorFromEngines() {
+  const { engines } = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+  const match = /\d+/.exec(engines?.node ?? '');
+  if (!match) {
+    throw new Error(`package.json engines.node must name a Node major version, got: ${engines?.node}`);
+  }
+  return match[0];
+}
+
 function getGitHubActionsWorkflow() {
+  const nodeVersion = nodeMajorFromEngines();
   return `name: Markdown Lint
 
 on:
@@ -364,7 +376,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '${nodeVersion}'
           cache: 'npm'
 
       - name: Install dependencies
