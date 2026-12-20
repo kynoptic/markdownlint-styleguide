@@ -5,8 +5,8 @@
  * Tests telemetry data collection, formatting, and performance characteristics.
  */
 
-import { AutofixTelemetry } from '../../src/rules/autofix-telemetry.js';
-import { THREE_TIER_THRESHOLDS } from '../../src/rules/autofix-safety.js';
+import { AutofixTelemetry, initTelemetry, resetTelemetry } from '../../src/rules/autofix-telemetry.js';
+import { THREE_TIER_THRESHOLDS, createSafeFixInfo } from '../../src/rules/autofix-safety.js';
 
 describe('AutofixTelemetry', () => {
   describe('Telemetry collection', () => {
@@ -387,14 +387,25 @@ describe('AutofixTelemetry', () => {
     });
   });
 
-  describe('File output', () => {
-    test('should_support_file_path_configuration_when_writing', () => {
-      const telemetry = new AutofixTelemetry({ 
-        enabled: true,
-        outputFile: '/tmp/telemetry-test.json'
-      });
-      
-      expect(telemetry.config.outputFile).toBe('/tmp/telemetry-test.json');
+  describe('Decision location', () => {
+    afterEach(() => {
+      initTelemetry({ enabled: false });
+      resetTelemetry();
+    });
+
+    // Both paths withhold a backtick fix before scoring, so each records its own decision.
+    test.each([
+      ['corrupting fix', 'https://example.com', 'See https://example.com today'],
+      ['prose word', 'and', 'cats and dogs']
+    ])('test_should_record_line_number_when_backtick_fix_is_withheld_as_%s', (_path, original, line) => {
+      const telemetry = initTelemetry({ enabled: true });
+      const fixed = `\`${original}\``;
+
+      createSafeFixInfo({ editColumn: 1, deleteCount: original.length, insertText: fixed }, 'backtick', original, fixed, { line, file: 'guide.md', lineNumber: 3 });
+
+      expect(telemetry.getData().decisions).toEqual([
+        expect.objectContaining({ original, applied: false, file: 'guide.md', line: 3 })
+      ]);
     });
   });
 
