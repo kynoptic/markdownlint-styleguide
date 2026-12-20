@@ -88,6 +88,25 @@ const DATE_RE = new RegExp(
 const TIME_RE =
   /\b(\d{1,2})(?::(\d{2}))?\s*([AaPp][Mm])\s+([A-Z]{2,5}T)(?:\s*\(UTC([+-])(\d{1,2})\))?/g;
 
+/** Formatters by option set. Each dated line reuses the same few option sets. */
+const formatterCache = new Map();
+
+/**
+ * Shared `Intl.DateTimeFormat` for an option set, built on first use.
+ *
+ * @param {Intl.DateTimeFormatOptions} options - Formatter options, including the zone.
+ * @returns {Intl.DateTimeFormat} Formatter reused by every call with equal options.
+ */
+function cachedFormatter(options) {
+  const key = JSON.stringify(options);
+  let dtf = formatterCache.get(key);
+  if (!dtf) {
+    dtf = new Intl.DateTimeFormat('en-US', options);
+    formatterCache.set(key, dtf);
+  }
+  return dtf;
+}
+
 /**
  * Extract numeric date/time parts for the configured zone from an instant.
  *
@@ -96,7 +115,7 @@ const TIME_RE =
  * @returns {{year:number,month:number,day:number,hour:number,minute:number,second:number}}
  */
 function zoneParts(timezone, instant) {
-  const dtf = new Intl.DateTimeFormat('en-US', {
+  const dtf = cachedFormatter({
     timeZone: timezone,
     hour12: false,
     year: 'numeric',
@@ -161,7 +180,7 @@ function instantFromWall(timezone, year, month, day, hour = 12, minute = 0) {
  */
 export function actualWeekday(timezone, year, month, day) {
   const instant = instantFromWall(timezone, year, month, day, 12, 0);
-  return new Intl.DateTimeFormat('en-US', {
+  return cachedFormatter({
     timeZone: timezone,
     weekday: 'long',
   }).format(instant);
@@ -180,7 +199,7 @@ export function actualWeekday(timezone, year, month, day) {
  */
 export function dstAbbreviation(timezone, year, month, day, hour, minute) {
   const instant = instantFromWall(timezone, year, month, day, hour, minute);
-  const part = new Intl.DateTimeFormat('en-US', {
+  const part = cachedFormatter({
     timeZone: timezone,
     timeZoneName: 'short',
   })
