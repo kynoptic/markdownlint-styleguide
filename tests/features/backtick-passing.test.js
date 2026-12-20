@@ -237,9 +237,10 @@ test("does not flag URL sub-segments independently (#186)", async () => {
       v.ruleNames.includes("BCE001"),
   );
   // The full URL may be flagged, but sub-segments like "file.js" or "path/to/file.js" should not be
-  for (const v of ruleViolations) {
-    expect(v.errorContext).toBe("https://example.com/path/to/file.js");
-  }
+  const subSegmentViolations = ruleViolations.filter(
+    (v) => v.errorContext !== "https://example.com/path/to/file.js",
+  );
+  expect(subSegmentViolations).toHaveLength(0);
 });
 
 test("does not flag pure alphabetic slash-separated words as paths (#187)", async () => {
@@ -313,10 +314,10 @@ test("autofix preserves trailing whitespace in line (#189)", async () => {
   );
 
   // Verify the fix doesn't eat trailing whitespace
-  if (ruleViolations.length > 0 && ruleViolations[0].fixInfo) {
-    const fix = ruleViolations[0].fixInfo;
-    // The fix should only wrap NODE_ENV in backticks, not affect trailing whitespace
-    expect(fix.insertText).toBe("`NODE_ENV`");
-    expect(fix.deleteCount).toBe("NODE_ENV".length);
-  }
+  expect(ruleViolations).toHaveLength(1);
+  expect(ruleViolations[0].fixInfo).toBeDefined();
+  const fix = ruleViolations[0].fixInfo;
+  // The fix should only wrap NODE_ENV in backticks, not affect trailing whitespace
+  expect(fix.insertText).toBe("`NODE_ENV`");
+  expect(fix.deleteCount).toBe("NODE_ENV".length);
 });

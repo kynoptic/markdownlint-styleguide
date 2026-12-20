@@ -65,6 +65,7 @@ describe("backtick-code-elements math expressions", () => {
         v.ruleNames.includes("BCE001"),
     );
 
+    expect(ruleViolations).toHaveLength(2);
     ruleViolations.forEach((v) => {
       expect(v.errorDetail).toMatch(/should be wrapped in backticks/);
     });

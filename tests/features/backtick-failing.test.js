@@ -60,6 +60,10 @@ describe("backtick-code-elements failing fixture", () => {
         v.ruleNames.includes("backtick-code-elements") ||
         v.ruleNames.includes("BCE001"),
     );
+    const flaggedLines = [...new Set(ruleViolations.map((v) => v.lineNumber))];
+    expect(flaggedLines.sort((a, b) => a - b)).toEqual(
+      [...failingLines].sort((a, b) => a - b),
+    );
     ruleViolations.forEach((v) => {
       expect(v.errorDetail).toMatch(/should be wrapped in backticks/);
     });
