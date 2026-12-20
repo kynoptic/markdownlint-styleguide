@@ -128,6 +128,8 @@ Flag code-like elements in prose that are not wrapped in backticks: file paths, 
 
 Enable `detectPascalCase` (boolean, default `false`) to flag PascalCase identifiers; it is opt-in because product and brand names frequently use PascalCase and would produce false positives.
 
+A product-style name made of a lowercase `e` or `i` and one capitalized word (`eLedger`, `iTicket`) is not flagged, as with `eBay` and `iPhone`. Other one-letter prefixes (`xCoordinate`) are still flagged, and a Hungarian-style code name such as `iCount` goes unflagged.
+
 ```jsonc
 {
   "backtick-code-elements": {

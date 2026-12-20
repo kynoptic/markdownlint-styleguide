@@ -18,7 +18,7 @@ Ship an opt-in wrapper, `cachedLint`, exported as `markdownlint-styleguide/cache
 - **Safe failure** – The cache is a versioned JSON file in `.markdownlint-cache/`, written to a temporary file and renamed into place. A missing, corrupt, or older-format cache is treated as empty, and an error while linting falls back to an uncached lint of every file.
 - **No new dependency** – Hashing uses Node's built-in `crypto` module.
 
-DL001's own in-process caches are separate: module-level maps of file existence, file content, headings, and the repository root. Nothing clears them automatically; a caller that lints repeatedly in one process calls the exported `clearCaches()` before each pass.
+DL001's own in-process caches are separate. As recorded, they held file existence, file content, headings, and the repository root, and a caller that linted repeatedly in one process called the exported `clearCaches()` before each pass. Since the 2026-12-20 amendment, DL001 checks existence on every lint and reuses a file's headings only while its modification time and size match, so only the detected repository root persists for the process.
 
 ## Rationale
 

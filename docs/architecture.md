@@ -156,7 +156,7 @@ CI runs automated vulnerability scanning:
 
 ## Performance guidance
 
-- `no-dead-internal-links` performs filesystem checks and heading extraction. It caches file existence, file content, extracted headings, and the detected repository root in module-level maps that nothing clears automatically. A command-line run starts fresh each time, but a watch-mode or programmatic caller that lints repeatedly in one process must call the rule module's named export `clearCaches()` before each pass, or a deleted file still counts as existing. Cost scales with the number of unique links per file set.
+- `no-dead-internal-links` performs filesystem checks and heading extraction. It checks file existence on every lint and reuses a linked file's extracted headings only while the file's modification time and size match the cached read, skipping files written in the last two seconds, so a watch-mode or programmatic caller that lints repeatedly in one process sees created, deleted, and edited targets. The detected repository root is cached for the life of the process; the rule module's named export `clearCaches()` resets it and frees memory. Cost scales with the number of unique links per file set.
 - `backtick-code-elements` and `sentence-case-heading` operate in-memory with heuristics.
 - Scope `globs` to documentation folders (e.g., `docs/**`, `guides/**`).
 - Exclude generated paths: `!node_modules/**/*`, `!dist/**/*`, `!build/**/*`.
