@@ -41,21 +41,21 @@ describe('BCE false positives from a consumer repo', () => {
     test.each(abbreviationPlurals)('%s should not require backticks', async (abbrev) => {
       const content = `All ${abbrev} must link to issues.`;
       const errors = await lintWithRule(content, backtickCodeElements);
-      const relevantErrors = errors.filter(e => e.context === abbrev);
+      const relevantErrors = errors.filter(e => e.errorContext === abbrev);
       expect(relevantErrors).toHaveLength(0);
     });
 
     test('PRs in context should not be flagged', async () => {
       const content = `- PRs must link issues with "Closes #<id>"`;
       const errors = await lintWithRule(content, backtickCodeElements);
-      const relevantErrors = errors.filter(e => e.context === 'PRs');
+      const relevantErrors = errors.filter(e => e.errorContext === 'PRs');
       expect(relevantErrors).toHaveLength(0);
     });
 
     test('session IDs should not be flagged', async () => {
       const content = `Never log PII, auth tokens, session IDs, or user data.`;
       const errors = await lintWithRule(content, backtickCodeElements);
-      const relevantErrors = errors.filter(e => e.context === 'IDs');
+      const relevantErrors = errors.filter(e => e.errorContext === 'IDs');
       expect(relevantErrors).toHaveLength(0);
     });
   });
@@ -79,21 +79,21 @@ describe('BCE false positives from a consumer repo', () => {
     test.each(productNames)('%s should not require backticks', async (product) => {
       const content = `Install ${product} for better security.`;
       const errors = await lintWithRule(content, backtickCodeElements);
-      const relevantErrors = errors.filter(e => e.context === product);
+      const relevantErrors = errors.filter(e => e.errorContext === product);
       expect(relevantErrors).toHaveLength(0);
     });
 
     test('CrowdStrike in installation context', async () => {
       const content = `Everyone needs to install CrowdStrike on their computers.`;
       const errors = await lintWithRule(content, backtickCodeElements);
-      const relevantErrors = errors.filter(e => e.context === 'CrowdStrike');
+      const relevantErrors = errors.filter(e => e.errorContext === 'CrowdStrike');
       expect(relevantErrors).toHaveLength(0);
     });
 
     test('SharePoint in documentation context', async () => {
       const content = `Creates internal documentation pages for the IT SharePoint intranet.`;
       const errors = await lintWithRule(content, backtickCodeElements);
-      const relevantErrors = errors.filter(e => e.context === 'SharePoint');
+      const relevantErrors = errors.filter(e => e.errorContext === 'SharePoint');
       expect(relevantErrors).toHaveLength(0);
     });
   });
@@ -102,7 +102,7 @@ describe('BCE false positives from a consumer repo', () => {
     test('WiFi should not require backticks', async () => {
       const content = `Resources: VPN setup guide, network policies, WiFi setup.`;
       const errors = await lintWithRule(content, backtickCodeElements);
-      const relevantErrors = errors.filter(e => e.context === 'WiFi');
+      const relevantErrors = errors.filter(e => e.errorContext === 'WiFi');
       expect(relevantErrors).toHaveLength(0);
     });
   });
@@ -112,7 +112,7 @@ describe('BCE false positives from a consumer repo', () => {
       const content = `If you have skills in ~/.claude/skills, import them:`;
       const errors = await lintWithRule(content, backtickCodeElements);
       // "import them" should NOT be flagged - "them" is not a code identifier
-      const relevantErrors = errors.filter(e => e.context === 'import them');
+      const relevantErrors = errors.filter(e => e.errorContext === 'import them');
       expect(relevantErrors).toHaveLength(0);
     });
 
@@ -129,7 +129,7 @@ describe('BCE false positives from a consumer repo', () => {
       for (const phrase of testCases) {
         const content = `You can ${phrase} into your project.`;
         const errors = await lintWithRule(content, backtickCodeElements);
-        const relevantErrors = errors.filter(e => e.context === phrase);
+        const relevantErrors = errors.filter(e => e.errorContext === phrase);
         expect(relevantErrors).toHaveLength(0);
       }
     });
@@ -137,7 +137,7 @@ describe('BCE false positives from a consumer repo', () => {
     test('import new should NOT be flagged as code', async () => {
       const content = `The repository can automatically detect and import new skills.`;
       const errors = await lintWithRule(content, backtickCodeElements);
-      const relevantErrors = errors.filter(e => e.context === 'import new');
+      const relevantErrors = errors.filter(e => e.errorContext === 'import new');
       expect(relevantErrors).toHaveLength(0);
     });
   });
@@ -146,7 +146,7 @@ describe('BCE false positives from a consumer repo', () => {
     test('eWidget should not require backticks', async () => {
       const content = `| Org account | eWidget account |`;
       const errors = await lintWithRule(content, backtickCodeElements);
-      const relevantErrors = errors.filter(e => e.context === 'eWidget');
+      const relevantErrors = errors.filter(e => e.errorContext === 'eWidget');
       expect(relevantErrors).toHaveLength(0);
     });
   });
@@ -155,7 +155,7 @@ describe('BCE false positives from a consumer repo', () => {
     test('CommonJS as module system name', async () => {
       const content = `| Module systems | CommonJS require | ES modules import |`;
       const errors = await lintWithRule(content, backtickCodeElements);
-      const relevantErrors = errors.filter(e => e.context === 'CommonJS');
+      const relevantErrors = errors.filter(e => e.errorContext === 'CommonJS');
       expect(relevantErrors).toHaveLength(0);
     });
   });
@@ -181,7 +181,7 @@ describe('Sentence-case false positives from a consumer repo', () => {
         const errors = await lintWithRule(heading, sentenceCaseHeading);
         // Should not flag "English" as needing to be lowercase
         const englishErrors = errors.filter(e =>
-          e.errorMessage && e.errorMessage.includes('"English"') && e.errorMessage.includes('lowercase')
+          e.errorDetail && e.errorDetail.includes('"English"') && e.errorDetail.includes('lowercase')
         );
         expect(englishErrors).toHaveLength(0);
       }
@@ -206,7 +206,7 @@ describe('Sentence-case false positives from a consumer repo', () => {
       const content = `### World War II veterans`;
       const errors = await lintWithRule(content, sentenceCaseHeading);
       const relevantErrors = errors.filter(e =>
-        e.errorMessage && e.errorMessage.includes('"War"') && e.errorMessage.includes('lowercase')
+        e.errorDetail && e.errorDetail.includes('"War"') && e.errorDetail.includes('lowercase')
       );
       expect(relevantErrors).toHaveLength(0);
     });
@@ -394,14 +394,14 @@ describe('BCE false positives - Round 2', () => {
     test('HTTPS URLs in prose should not be backticked', async () => {
       const content = `- **Docs**: https://code.claude.com/docs/en/mcp.md`;
       const errors = await lintWithRule(content, backtickCodeElements);
-      const urlErrors = errors.filter(e => e.context && e.context.includes('https://'));
+      const urlErrors = errors.filter(e => e.errorContext && e.errorContext.includes('https://'));
       expect(urlErrors).toHaveLength(0);
     });
 
     test('HTTP URLs should not be backticked', async () => {
       const content = `Visit http://example.com for more info.`;
       const errors = await lintWithRule(content, backtickCodeElements);
-      const urlErrors = errors.filter(e => e.context && e.context.includes('http://'));
+      const urlErrors = errors.filter(e => e.errorContext && e.errorContext.includes('http://'));
       expect(urlErrors).toHaveLength(0);
     });
   });
@@ -411,7 +411,7 @@ describe('BCE false positives - Round 2', () => {
       const content = `Create in ~/.claude/skills: Develop the skill globally`;
       const errors = await lintWithRule(content, backtickCodeElements);
       // The whole path ~/.claude/skills might be backticked, but .claude alone should not
-      const dotClaudeErrors = errors.filter(e => e.context === '.claude');
+      const dotClaudeErrors = errors.filter(e => e.errorContext === '.claude');
       expect(dotClaudeErrors).toHaveLength(0);
     });
   });
