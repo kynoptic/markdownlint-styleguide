@@ -393,7 +393,7 @@ describe('AutofixTelemetry', () => {
       resetTelemetry();
     });
 
-    // Both paths withhold a backtick fix before scoring, so each records its own decision.
+    // Both paths withhold a backtick fix before the tier decision and record their own decision.
     test.each([
       ['corrupting fix', 'https://example.com', 'See https://example.com today'],
       ['prose word', 'and', 'cats and dogs']
