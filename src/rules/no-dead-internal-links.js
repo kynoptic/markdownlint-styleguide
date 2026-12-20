@@ -279,62 +279,48 @@ function anchorExists(filePath, anchor) {
 }
 
 /**
- * Check if a link target matches common placeholder patterns.
- * Used to avoid false positives for intentional placeholders in documentation templates.
- *
- * Matching strategy:
- * 1. Exact match (case-insensitive): "URL" matches "url", "URL", "Url"
- * 2. Path prefix match: "path/to/" matches "path/to/file.md"
- * 3. Word-boundary substring match: "TODO" matches "TODO.md", "project-TODO.md" but NOT "PHOTODOC.md"
- *
- * @param {string} target - Link target to check
- * @param {string[]} patterns - Array of placeholder patterns to match
- * @returns {boolean} True if target matches a placeholder pattern
+ * Build a matcher for link targets that are templated placeholders, so they
+ * are not reported as dead links. A target matches a pattern when:
+ * 1. the pattern ends in "/" and starts the target: "path/to/" matches "path/to/file.md";
+ * 2. the whole target, or its file name without extension, equals the pattern,
+ *    ignoring case: "TODO" matches "todo" and "docs/TODO.md", but "workflow"
+ *    does not match "docs/release-workflow.md";
+ * 3. the pattern is an all-caps fill-in marker and appears with the same case
+ *    as a whole "-", "_", or "." separated part of the file name: "XXX"
+ *    matches "adr-XXX-title.md".
+ * Patterns are sorted into sets once, so checking a link costs no RegExp.
+ * @param {string[]} patterns - Placeholder patterns from the configuration
+ * @returns {(target: string) => boolean} True when the target is a placeholder
  */
-function isPlaceholder(target, patterns) {
-  if (!target || !Array.isArray(patterns) || patterns.length === 0) {
-    return false;
-  }
-
-  // Check each pattern
+function compilePlaceholderMatcher(patterns) {
+  const prefixes = [];
+  const names = new Set();
+  const markers = new Set();
   for (const pattern of patterns) {
-    // Skip non-string patterns (defensive programming - validation should catch this at config level)
-    if (typeof pattern !== 'string') {
+    // Validation reports a non-string pattern; an empty one would match nothing useful.
+    if (typeof pattern !== 'string' || pattern === '') {
       continue;
     }
-
-    // Exact match (case-insensitive for common keywords)
-    if (target.toLowerCase() === pattern.toLowerCase()) {
-      return true;
+    if (pattern.endsWith('/')) {
+      prefixes.push(pattern);
+      continue;
     }
-
-    // Check if target starts with the pattern (for path patterns like "path/to/")
-    if (pattern.endsWith('/') && target.startsWith(pattern)) {
-      return true;
-    }
-
-    // Word-boundary substring match: check if pattern appears as a complete word/segment
-    // This prevents "link" from matching "unlinked.md" or "TODO" from matching "PHOTODOC.md"
-    // Uses word boundaries defined by: start/end of string, hyphens, underscores, dots, slashes
-    const wordBoundaryPattern = new RegExp(
-      `(^|[-_./])${escapeRegExp(pattern)}([-_./]|$)`,
-      'i'
-    );
-    if (wordBoundaryPattern.test(target)) {
-      return true;
+    names.add(pattern.toLowerCase());
+    if (pattern === pattern.toUpperCase() && pattern !== pattern.toLowerCase()) {
+      markers.add(pattern);
     }
   }
 
-  return false;
-}
-
-/**
- * Escape special regex characters in a string for use in RegExp constructor.
- * @param {string} string - String to escape
- * @returns {string} Escaped string safe for use in regex
- */
-function escapeRegExp(string) {
-  return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return (target) => {
+    if (prefixes.some((prefix) => target.startsWith(prefix))) {
+      return true;
+    }
+    const stem = path.posix.basename(target, path.posix.extname(target));
+    if (names.has(target.toLowerCase()) || names.has(stem.toLowerCase())) {
+      return true;
+    }
+    return markers.size > 0 && stem.split(/[-_.]/).some((part) => markers.has(part));
+  };
 }
 
 /**
@@ -439,6 +425,7 @@ function noDeadInternalLinks(params, onError) {
       // Documentation template patterns
       'filename', 'file-name', 'your-file', 'example-file'
     ];
+  const isPlaceholder = compilePlaceholderMatcher(placeholderPatterns);
 
   const lines = params.lines;
   const currentFile = params.name || '';
@@ -511,7 +498,7 @@ function noDeadInternalLinks(params, onError) {
       }
 
       // Skip placeholder patterns if configured
-      if (allowPlaceholders && isPlaceholder(filePath, placeholderPatterns)) {
+      if (allowPlaceholders && isPlaceholder(filePath)) {
         continue;
       }
 

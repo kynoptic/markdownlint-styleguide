@@ -881,6 +881,42 @@ Another paragraph.
       });
     });
 
+    describe('default patterns inside a longer name', () => {
+      test('test_should_report_dead_link_when_placeholder_word_is_only_part_of_the_name', () => {
+        const markdown = [
+          '[a](docs/release-workflow.md)',
+          '[b](guides/link-checker.md)',
+          '[c](notes/url_rules.md)',
+          '[d](docs/filename-conventions.md)',
+          '[e](plans/project-todo.md)'
+        ].join('\n');
+
+        const errors = runRuleWithContent(markdown, testFile);
+
+        expect(errors.map((e) => [e.lineNumber, e.detail])).toEqual([
+          [1, 'Link target "docs/release-workflow.md" does not exist'],
+          [2, 'Link target "guides/link-checker.md" does not exist'],
+          [3, 'Link target "notes/url_rules.md" does not exist'],
+          [4, 'Link target "docs/filename-conventions.md" does not exist'],
+          [5, 'Link target "plans/project-todo.md" does not exist']
+        ]);
+      });
+
+      test('test_should_skip_link_when_whole_name_is_a_placeholder', () => {
+        const markdown = [
+          '[a](workflow.md)',
+          '[b](docs/filename.md)',
+          '[c](Link)',
+          '[d](path/to/anything.md)',
+          '[e](adr-XXX-title.md)'
+        ].join('\n');
+
+        const errors = runRuleWithContent(markdown, testFile);
+
+        expect(errors).toEqual([]);
+      });
+    });
+
     describe('default behavior (no configuration)', () => {
       test('should allow placeholders by default', () => {
         const markdown = `
