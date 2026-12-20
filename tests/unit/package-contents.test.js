@@ -2,7 +2,8 @@
  * @unit
  * Guards what consumers install. `package.json` `files` decides the package
  * contents (a root .npmignore cannot remove anything `files` includes), and the
- * starter `templates/package.json` must install the release this checkout is.
+ * starter `templates/package.json` and the README must install the release this
+ * checkout is.
  */
 import { describe, test, expect } from '@jest/globals';
 import { execFileSync } from 'node:child_process';
@@ -42,13 +43,21 @@ describe('published package contents', () => {
   });
 });
 
-describe('starter package template', () => {
-  test('should install the release this checkout is', () => {
-    const { version } = readJson('package.json');
+describe('install instructions', () => {
+  const { version } = readJson('package.json');
+  const release = `github:kynoptic/markdownlint-styleguide#v${version}`;
+
+  test('should pin the starter package template to the release this checkout is', () => {
     const template = readJson('templates/package.json');
 
-    expect(template.devDependencies['markdownlint-styleguide']).toBe(
-      `github:kynoptic/markdownlint-styleguide#v${version}`,
-    );
+    expect(template.devDependencies['markdownlint-styleguide']).toBe(release);
+  });
+
+  test('should pin every README install command to the release this checkout is', () => {
+    const readme = readFileSync(join(repoRoot, 'README.md'), 'utf8');
+    const specs = readme.match(/github:kynoptic\/markdownlint-styleguide\S*/g) ?? [];
+
+    expect(specs.length).toBeGreaterThan(0);
+    expect(specs.filter((spec) => spec !== release)).toEqual([]);
   });
 });

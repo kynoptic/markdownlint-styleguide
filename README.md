@@ -18,7 +18,7 @@ Visit [our documentation](https://example.com) for docs and tutorials.
 > Requires Node.js 24+ (`>=24.16.0`) and npm.
 
 ```bash
-npm install -D github:kynoptic/markdownlint-styleguide markdownlint-cli2
+npm install -D github:kynoptic/markdownlint-styleguide#v4.1.4 markdownlint-cli2
 npx mdsg init --preset recommended --all
 ```
 
@@ -32,7 +32,7 @@ npm run lint:md:fix      # auto-fix issues
 For a lighter setup without CI or hooks:
 
 ```bash
-npm install -D github:kynoptic/markdownlint-styleguide markdownlint-cli2
+npm install -D github:kynoptic/markdownlint-styleguide#v4.1.4 markdownlint-cli2
 npx mdsg init --preset recommended
 npx markdownlint-cli2 "**/*.md"
 ```
@@ -59,6 +59,7 @@ Three presets are available: `basic`, `recommended`, and `strict`. Override indi
 
 ```jsonc
 {
+  "customRules": ["markdownlint-styleguide"],
   "config": {
     "extends": "markdownlint-styleguide/recommended-markdownlint.jsonc",
     "no-literal-ampersand": false
