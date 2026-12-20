@@ -208,6 +208,10 @@ describe('per-rule autofix safety configuration', () => {
       expect(mergeAutofixSafetyConfig(null)).toEqual(DEFAULT_SAFETY_CONFIG);
       expect(mergeAutofixSafetyConfig(undefined)).toEqual(DEFAULT_SAFETY_CONFIG);
     });
+
+    test('test_should_equal_defaults_when_overrides_are_empty_object', () => {
+      expect(mergeAutofixSafetyConfig({})).toEqual(DEFAULT_SAFETY_CONFIG);
+    });
   });
 });
 

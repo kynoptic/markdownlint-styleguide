@@ -359,6 +359,33 @@ export function validateAutofixSafetyConfig(config) {
 }
 
 /**
+ * Validates a rule's `autofixSafety` option: an object checked by
+ * `validateAutofixSafetyConfig`, with each error's field prefixed by the option name.
+ * @param {any} value - The option value
+ * @param {string} fieldName - Name of the option (`autofixSafety`)
+ * @returns {ValidationError[]} Array of validation errors (empty if valid)
+ */
+export function validateAutofixSafetyOption(value, fieldName) {
+  if (value === undefined || value === null) {
+    return [];
+  }
+
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    return [{
+      field: fieldName,
+      message: `${fieldName} must be an object`,
+      value: value,
+      expected: 'object'
+    }];
+  }
+
+  return validateAutofixSafetyConfig(value).errors.map(error => ({
+    ...error,
+    field: `${fieldName}.${error.field}`
+  }));
+}
+
+/**
  * Creates a logger function that integrates with markdownlint's onError callback.
  * This allows configuration validation errors to be reported through the same
  * mechanism as rule violations, providing better integration with the host tool.

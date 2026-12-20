@@ -355,9 +355,10 @@ export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}, opt
  * @param {Object} specialCasedTerms - Map of lowercase terms to their proper casing
  * @param {Object} safetyConfig - Safety configuration for autofix
  * @param {Object} [ambiguousTerms={}] - Map of terms that should preserve their original casing
+ * @param {{ file?: string, lineNumber?: number }} [location={}] - Where the heading is, for the needs-review report
  * @returns {object|undefined} Fix information or undefined if no fix available
  */
-export function buildHeadingFix(line, text, specialCasedTerms, safetyConfig, ambiguousTerms = {}) {
+export function buildHeadingFix(line, text, specialCasedTerms, safetyConfig, ambiguousTerms = {}, location = {}) {
   const match = /^(#{1,6})(\s+)(.*)$/.exec(line);
   if (!match) {
     return undefined;
@@ -382,7 +383,7 @@ export function buildHeadingFix(line, text, specialCasedTerms, safetyConfig, amb
     'sentence-case',
     text,
     fixedText,
-    { line },
+    { line, ...location },
     safetyConfig
   );
 }
@@ -397,9 +398,10 @@ export function buildHeadingFix(line, text, specialCasedTerms, safetyConfig, amb
  *   locate the correct occurrence when the same bold text appears multiple times on a line
  * @param {Object} [specialCasedTerms={}] - Map of lowercase terms to their proper casing,
  *   read by the corrupting-fix guard so a configured term is not mistaken for an identifier
+ * @param {{ file?: string, lineNumber?: number }} [location={}] - Where the bold text is, for the needs-review report
  * @returns {object|undefined} Fix information or undefined if no fix available
  */
-export function buildBoldTextFix(line, originalBoldText, fixedBoldText, safetyConfig, startIndex = 0, specialCasedTerms = {}) {
+export function buildBoldTextFix(line, originalBoldText, fixedBoldText, safetyConfig, startIndex = 0, specialCasedTerms = {}, location = {}) {
   // Use literal string search (indexOf) — no regex escaping needed
   const boldPattern = `**${originalBoldText}**`;
   const boldIndex = line.indexOf(boldPattern, startIndex);
@@ -423,7 +425,7 @@ export function buildBoldTextFix(line, originalBoldText, fixedBoldText, safetyCo
     'sentence-case',
     originalBoldText,
     fixedBoldText,
-    { line },
+    { line, ...location },
     safetyConfig
   );
 }

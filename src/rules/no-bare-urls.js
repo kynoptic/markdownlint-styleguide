@@ -6,10 +6,11 @@
 import {
   validateStringArray,
   validateConfig,
+  validateAutofixSafetyOption,
   logValidationErrors,
   createMarkdownlintLogger
 } from './config-validation.js';
-import { createSafeFixInfo } from './autofix-safety.js';
+import { createSafeFixInfo, resolveAutofixSafetyConfig } from './autofix-safety.js';
 
 /**
  * @typedef {import("markdownlint").Rule} Rule
@@ -162,7 +163,8 @@ export default {
 
       // Validate configuration
       const configSchema = {
-        allowedDomains: validateStringArray
+        allowedDomains: validateStringArray,
+        autofixSafety: validateAutofixSafetyOption
       };
 
       const validationResult = validateConfig(config, configSchema, 'no-bare-url');
@@ -174,6 +176,7 @@ export default {
 
       // Extract configuration with defaults
       const allowedDomains = Array.isArray(config.allowedDomains) ? config.allowedDomains : [];
+      const safetyConfig = resolveAutofixSafetyConfig(config.autofixSafety, validationResult.errors);
 
       const lines = params.lines;
       const excluded = nonProseRanges(params.parsers.micromark.tokens, lines.length);
@@ -226,7 +229,8 @@ export default {
             'no-bare-url',
             url,
             basicFixInfo.insertText,
-            { line }
+            { line, file: params.name, lineNumber: i + 1 },
+            safetyConfig
           );
 
           onError({

@@ -34,6 +34,7 @@ import {
   validateStringArray,
   validateBoolean,
   validateConfig,
+  validateAutofixSafetyOption,
   logValidationErrors,
   createMarkdownlintLogger
 } from './config-validation.js';
@@ -44,6 +45,7 @@ import { validateHeading } from './sentence-case/case-classifier.js';
 import { validateBoldText } from './sentence-case/bold-text-classifier.js';
 import { isCodeIdentifier } from './sentence-case/word-validators.js';
 import { toSentenceCase, buildHeadingFix, buildBoldTextFix } from './sentence-case/fix-builder.js';
+import { resolveAutofixSafetyConfig } from './autofix-safety.js';
 import debug from '../logger.js';
 
 /** Track which deprecation keys have been warned to avoid warning once per file. */
@@ -112,7 +114,8 @@ function basicSentenceCaseHeadingFunction(params, onError) {
     properNouns: validateStringArray,
     specialTerms: validateStringArray,
     technicalTerms: validateStringArray,
-    ignoreAfterEmoji: validateBoolean
+    ignoreAfterEmoji: validateBoolean,
+    autofixSafety: validateAutofixSafetyOption
   };
 
   const validationResult = validateConfig(config, configSchema, 'sentence-case-heading');
@@ -204,7 +207,7 @@ function basicSentenceCaseHeadingFunction(params, onError) {
     });
   }
 
-  const safetyConfig = params.config?.autofix?.safety || {};
+  const safetyConfig = resolveAutofixSafetyConfig(config.autofixSafety, validationResult.errors);
 
   /**
    * Report a violation with auto-fix information.
@@ -229,7 +232,7 @@ function basicSentenceCaseHeadingFunction(params, onError) {
       lineNumber,
       detail,
       context: headingText,
-      fixInfo: buildHeadingFix(line, fixTarget, specialCasedTerms, safetyConfig, effectiveAmbiguousTerms)
+      fixInfo: buildHeadingFix(line, fixTarget, specialCasedTerms, safetyConfig, effectiveAmbiguousTerms, { file: params.name, lineNumber })
     });
   }
 
@@ -253,7 +256,7 @@ function basicSentenceCaseHeadingFunction(params, onError) {
       detail,
       context: `**${textForValidation || boldText}**`,
       fixInfo: fixedText ?
-        buildBoldTextFix(line, fixTarget, fixedText, safetyConfig, matchStart, specialCasedTerms) :
+        buildBoldTextFix(line, fixTarget, fixedText, safetyConfig, matchStart, specialCasedTerms, { file: params.name, lineNumber }) :
         undefined
     });
   }

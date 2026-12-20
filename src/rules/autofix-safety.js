@@ -94,6 +94,22 @@ export function mergeAutofixSafetyConfig(overrides) {
 }
 
 /**
+ * Resolve a rule's `autofixSafety` option into the config passed to `createSafeFixInfo`.
+ * The rule validates the option once, with `validateAutofixSafetyOption` in its
+ * config schema, and passes its validation errors here: an invalid option is
+ * reported there and ignored here, so the rule falls back to the defaults.
+ * @param {unknown} option - The rule's `autofixSafety` value
+ * @param {{ field: string }[]} validationErrors - The rule's config validation errors
+ * @returns {AutofixSafetyConfig} Merged configuration
+ */
+export function resolveAutofixSafetyConfig(option, validationErrors) {
+  const invalid = validationErrors.some(
+    (error) => error.field === 'autofixSafety' || error.field.startsWith('autofixSafety.')
+  );
+  return mergeAutofixSafetyConfig(invalid ? undefined : /** @type {Partial<AutofixSafetyConfig>} */ (option));
+}
+
+/**
  * Detect whether a backtick autofix would corrupt content (issue #234).
  *
  * Two corruption modes are rejected outright, independent of which BCE001

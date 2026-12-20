@@ -9,11 +9,12 @@ import {
   validateStringArray, 
   validateBoolean,
   validateConfig, 
+  validateAutofixSafetyOption,
   logValidationErrors,
   createMarkdownlintLogger 
 } from './config-validation.js';
 import { ampersandDefaultExceptions } from './shared-constants.js';
-import { createSafeFixInfo } from './autofix-safety.js';
+import { createSafeFixInfo, resolveAutofixSafetyConfig } from './autofix-safety.js';
 import { buildLineContext } from './shared-context.js';
 
 /**
@@ -452,7 +453,8 @@ function noLiteralAmpersand(params, onError) {
   const configSchema = {
     exceptions: validateStringArray,
     skipCodeBlocks: validateBoolean,
-    skipInlineCode: validateBoolean
+    skipInlineCode: validateBoolean,
+    autofixSafety: validateAutofixSafetyOption
   };
 
   const validationResult = validateConfig(config, configSchema, 'no-literal-ampersand');
@@ -468,6 +470,7 @@ function noLiteralAmpersand(params, onError) {
     : ampersandDefaultExceptions;
   const skipCodeBlocks = typeof config.skipCodeBlocks === 'boolean' ? config.skipCodeBlocks : true;
   const skipInlineCode = typeof config.skipInlineCode === 'boolean' ? config.skipInlineCode : true;
+  const safetyConfig = resolveAutofixSafetyConfig(config.autofixSafety, validationResult.errors);
 
   const lines = params.lines;
   const context = buildLineContext(lines);
@@ -519,7 +522,8 @@ function noLiteralAmpersand(params, onError) {
               'no-literal-ampersand',
               '&',
               'and',
-              { line }
+              { line, file: params.name, lineNumber },
+              safetyConfig
             );
           }
 
