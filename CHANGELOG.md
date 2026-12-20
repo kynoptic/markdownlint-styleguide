@@ -23,7 +23,7 @@ User-facing changes — new capabilities, behavior changes, fixes that affected 
 - **Workflows from `mdsg init --github-action` run a supported Node version.** They pinned Node 20, below the package's own minimum.
 - **The `autofixSafety` setting works on the four rules that fix text.** SC001, BCE001, BU001, and NLA001 each rejected it as an unknown option.
 - **The casing rules treat words like "constructor" as ordinary words.** They were kept capitalized as if they were known product names.
-- **The telemetry example in the docs now runs as written.**
+- **Telemetry imports from `markdownlint-styleguide/telemetry`, as the docs show.** Its threshold advice now centers on the 0.7 auto-fix threshold, and each recorded decision carries its line number.
 
 ## [4.1.4] - 2026-11-30
 

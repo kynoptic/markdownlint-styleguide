@@ -106,6 +106,7 @@ flowchart TD
 - `acronyms`: string[] — Acronyms that must be uppercase. The lowercase or mixed-case form is flagged and fixed to the configured uppercase form (e.g. `cefr` → `CEFR`).
 - `properNouns`: string[] — Proper nouns whose capitalized form is allowed. The lowercase common-word homograph is **not** flagged, so adding `Craft` permits both `Craft` and the everyday word `craft`.
 - `ignoreAfterEmoji`: boolean (default: false) — Check only the text before the first emoji in a heading or bold label, for status markers such as `## Release plan 🚧 Waiting On Review`. An emoji inside a code span does not count.
+- `autofixSafety`: object — Scores that decide which fixes apply, go to review, or are withheld; see [autofix safety tuning](#autofix-safety-tuning).
 - Deprecated: `specialTerms` — Alias for `properNouns`; existing configs keep working. `technicalTerms` is also deprecated. Prefer `acronyms` for terms that must be uppercase and `properNouns` for terms that merely allow a capitalized form.
 
 Configured `acronyms` and `properNouns` add to the built-in dictionary rather than replacing it, and both count when the rule decides whether an underscore name such as `IO_Error` is a code identifier.
@@ -120,6 +121,7 @@ Defaults: The built-in dictionary holds official product and brand names (`GitHu
 - `skipCodeBlocks`: boolean (default: true) — Skip fenced/indented code blocks.
 - `skipMathBlocks`: boolean (default: true) — Skip LaTeX `$$` math blocks.
 - `detectPascalCase`: boolean (default: false) — Flag PascalCase identifiers as code. Opt-in because brand names (`GitHub`, `PowerPoint`) are PascalCase and would otherwise be false positives.
+- `autofixSafety`: object — Scores that decide which fixes apply, go to review, or are withheld; see [autofix safety tuning](#autofix-safety-tuning).
 
 Fixable: Yes.
 
@@ -128,6 +130,7 @@ Fixable: Yes.
 ## `no-bare-url` (BU001)
 
 - `allowedDomains`: string[] — Domains exempt from bare URL reporting.
+- `autofixSafety`: object — Scores that decide which fixes apply, go to review, or are withheld; see [autofix safety tuning](#autofix-safety-tuning).
 
 Fixable: Yes (wrap in `<...>`). The rule scans raw text, so it needs no markdown-it `linkify` setting.
 
@@ -152,6 +155,7 @@ Fixable: No.
 - `exceptions`: string[] — Phrases where `&` is allowed (e.g., `R&D`), added to the defaults `R&D`, `Q&A`, `M&A`, `S&P`, and `AT&T`. Only the ampersand inside a listed phrase is exempt; another ampersand on the same line is still reported.
 - `skipCodeBlocks`: boolean (default: true) — Skip fenced/indented code blocks.
 - `skipInlineCode`: boolean (default: true) — Skip inline code spans.
+- `autofixSafety`: object — Scores that decide which fixes apply, go to review, or are withheld; see [autofix safety tuning](#autofix-safety-tuning).
 
 Fixable: Yes (replace `&` with `and`).
 
