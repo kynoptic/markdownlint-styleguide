@@ -115,6 +115,50 @@ describe('init.cjs', () => {
     });
   });
 
+  describe('argument validation', () => {
+    const runInit = (args) => spawnSync(process.execPath, [scriptPath, ...args], {
+      encoding: 'utf8',
+      cwd: tempDir,
+      input: '',
+      timeout: 30000,
+    });
+
+    it('should exit 1 and name the flag when an unknown flag is given', () => {
+      const result = runInit(['--bogus']);
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('--bogus');
+      expect(result.stdout).not.toContain('setup wizard');
+    });
+
+    it('should exit 1 and name the argument when a positional argument is given', () => {
+      const result = runInit(['basic']);
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('basic');
+      expect(result.stdout).not.toContain('setup wizard');
+    });
+
+    it('should exit 1 and list the valid presets when the preset is unknown', () => {
+      const result = runInit(['--preset', 'nope']);
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('nope');
+      expect(result.stderr).toContain('basic');
+      expect(result.stderr).toContain('recommended');
+      expect(result.stderr).toContain('strict');
+      expect(result.stdout).not.toContain('setup wizard');
+    });
+
+    it('should exit 1 when --preset is given without a value', () => {
+      const result = runInit(['--preset']);
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('--preset');
+      expect(result.stdout).not.toContain('setup wizard');
+    });
+  });
+
   describe('dry-run mode', () => {
     it('should not create files in dry-run mode with --preset', () => {
       const output = execSync('node ' + scriptPath + ' --preset recommended --dry-run', {

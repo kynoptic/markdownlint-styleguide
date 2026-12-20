@@ -21,6 +21,8 @@ function log(msg, color = 'reset') {
   console.log(`${colors[color]}${msg}${colors.reset}`);
 }
 
+const PRESETS = ['basic', 'recommended', 'strict'];
+
 function parseArgs() {
   const args = process.argv.slice(2);
   const opts = {
@@ -39,8 +41,14 @@ function parseArgs() {
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    if (arg === '--preset' && i + 1 < args.length) {
+    if (arg === '--preset') {
+      if (i + 1 >= args.length) {
+        throw new Error(`--preset requires a value (${PRESETS.join(', ')})`);
+      }
       opts.preset = args[++i];
+      if (!PRESETS.includes(opts.preset)) {
+        throw new Error(`Invalid preset "${opts.preset}". Valid presets: ${PRESETS.join(', ')}`);
+      }
     } else if (arg === '--vscode') {
       opts.vscode = true;
     } else if (arg === '--cli') {
@@ -61,6 +69,8 @@ function parseArgs() {
       opts.all = true;
     } else if (arg === '--upgrade') {
       opts.upgrade = true;
+    } else {
+      throw new Error(`Unknown argument: ${arg} (run 'npx mdsg init --help' for options)`);
     }
   }
 
@@ -129,7 +139,7 @@ async function prompt(question) {
 }
 
 async function selectPreset(currentPreset) {
-  if (currentPreset && ['basic', 'recommended', 'strict'].includes(currentPreset)) {
+  if (currentPreset && PRESETS.includes(currentPreset)) {
     return currentPreset;
   }
   
@@ -729,6 +739,6 @@ async function init() {
 
 // Run
 init().catch((err) => {
-  log(`\nError: ${err.message}`, 'red');
-  process.exit(1);
+  console.error(`${colors.red}\nError: ${err.message}${colors.reset}`);
+  process.exitCode = 1;
 });
