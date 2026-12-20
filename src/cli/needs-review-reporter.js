@@ -12,6 +12,7 @@
  * @typedef {Object} NeedsReviewItem
  * @property {string} file - Source file path
  * @property {number} line - Line number (1-based)
+ * @property {number} [column] - Column where the withheld fix starts (1-based)
  * @property {string} rule - Rule that flagged this item
  * @property {string} original - Original text
  * @property {string} suggested - Suggested fix
@@ -60,15 +61,18 @@ export class NeedsReviewReporter {
 
   /**
    * Add a needs-review item to the reporter. An editor or watch process re-lints
-   * the same file, so an item matching one already held is not added again.
+   * the same file, so an item matching one already held at the same place is not
+   * added again. An item with no file or line cannot be matched, so it is always added.
    * @param {NeedsReviewItem} item - Item to add
    */
   addItem(item) {
-    const key = JSON.stringify([item.rule, item.file, item.line, item.original]);
-    if (this.itemKeys.has(key)) {
-      return;
+    if (item.file && item.file !== 'unknown' && item.line) {
+      const key = JSON.stringify([item.rule, item.file, item.line, item.column, item.original]);
+      if (this.itemKeys.has(key)) {
+        return;
+      }
+      this.itemKeys.add(key);
     }
-    this.itemKeys.add(key);
     this.items.push(item);
   }
 

@@ -251,5 +251,14 @@ describe('autofixSafety option', () => {
         expect.objectContaining({ rule: 'no-literal-ampersand', file: 'doc.md', line: 1 })
       ]);
     });
+
+    test('test_should_list_both_ampersands_when_two_fixes_on_one_line_are_withheld', async () => {
+      await lintWith('Cats & dogs & birds.\n', 'no-literal-ampersand', { autofixSafety: { confidenceThreshold: 0.9 } });
+
+      expect(getNeedsReviewReporter().items.map((item) => [item.line, item.column, item.original])).toEqual([
+        [1, 6, '&'],
+        [1, 13, '&']
+      ]);
+    });
   });
 });

@@ -493,6 +493,7 @@ export function createSafeFixInfo(originalFixInfo, ruleType, original, fixed, co
     reporter.addItem({
       file: context.file || 'unknown',
       line: context.lineNumber || 0,
+      column: originalFixInfo.editColumn,
       rule: ruleType,
       original,
       suggested: fixed,

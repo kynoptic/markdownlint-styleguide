@@ -88,12 +88,24 @@ describe('NeedsReviewReporter', () => {
       ['file', 'docs/other.md'],
       ['line', 16],
       ['rule', 'backtick'],
-      ['original', 'Go Modules']
+      ['original', 'Go Modules'],
+      ['column', 9]
     ])('test_should_keep_both_items_when_only_the_%s_differs', (field, value) => {
       const reporter = new NeedsReviewReporter();
-      const item = { file: 'docs/api.md', line: 15, rule: 'sentence-case', original: 'Go Templates', suggested: 'Go templates', confidence: 0.5 };
+      const item = { file: 'docs/api.md', line: 15, column: 3, rule: 'sentence-case', original: 'Go Templates', suggested: 'Go templates', confidence: 0.5 };
       reporter.addItem(item);
       reporter.addItem({ ...item, [field]: value });
+
+      expect(reporter.items).toHaveLength(2);
+    });
+
+    // A rule that passes no location reports file "unknown" and line 0, so equal keys
+    // there say nothing about whether two items are the same finding.
+    test('test_should_keep_both_items_when_neither_has_a_location', () => {
+      const reporter = new NeedsReviewReporter();
+      const item = { file: 'unknown', line: 0, rule: 'custom', original: 'Go Templates', suggested: 'Go templates', confidence: 0.5 };
+      reporter.addItem(item);
+      reporter.addItem({ ...item });
 
       expect(reporter.items).toHaveLength(2);
     });
