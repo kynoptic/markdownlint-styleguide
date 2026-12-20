@@ -1,6 +1,6 @@
 #!/bin/sh
 # Pre-push hook to ensure quality gates pass
-# Note: Build step removed - native ESM distribution (see ADR-001)
+# Note: Build step removed - native ESM distribution (see ADR-002)
 
 echo "🔍 Running pre-push quality checks..."
 

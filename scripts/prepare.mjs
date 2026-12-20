@@ -3,7 +3,7 @@
  * Prepare script for markdownlint-styleguide.
  * Sets up husky hooks and enforces quality gates during development.
  *
- * Note: Build step removed - native ESM distribution (see ADR-001)
+ * Note: Build step removed - native ESM distribution (see ADR-002)
  */
 import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
