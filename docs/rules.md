@@ -167,7 +167,7 @@ The fix wraps the detected element in backticks. Two results are rejected outrig
 
 Flag bare URLs in prose. The autofix wraps them in angle brackets (`<https://example.com>`).
 
-The rule scans each line's raw text, so it needs no markdown-it `linkify` setting. It skips the spans markdownlint's micromark parser marks as code or markup, so it does not report a URL inside an angle-bracket autolink, inline code (including a code span that wraps onto the next line), a code block, an HTML tag or HTML block, a Markdown link or image (its text as well as its destination), or a link reference definition. It also skips a URL whose domain is in `allowedDomains`. A URL written directly before an HTML tag ends where the tag begins, so the fix leaves the tag outside the angle brackets.
+The rule scans each line's raw text, so it needs no markdown-it `linkify` setting. It skips the spans markdownlint's micromark parser marks as code or markup, so it does not report a URL inside an angle-bracket autolink, inline code (including a code span that wraps onto the next line), a code block, an HTML tag or HTML block, the text of an HTML `<a>` element, a Markdown link or image (its text as well as its destination), or a link reference definition. It also skips a URL whose domain is in `allowedDomains`. A URL written directly before an HTML tag ends where the tag begins, so the fix leaves the tag outside the angle brackets.
 
 ## `no-dead-internal-links` (DL001)
 

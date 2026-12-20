@@ -204,6 +204,10 @@ describe("no-bare-url autofix around HTML and links", () => {
     ["an HTML block with nested tags", '<p align="center">\n  <a href="https://example.com/docs"><img src="https://example.com/logo.png"></a>\n  Mirror: https://example.com/mirror\n</p>\n'],
     ["a URL inside link text", "See [the docs at https://example.com/a for info](https://example.com/a) today.\n"],
     ["a code span that wraps lines", "Run `curl\nhttps://example.com/x` now.\n"],
+    ["a URL as the text of an anchor", 'Text <a href="https://example.com/x">https://example.com/y</a> more.\n'],
+    ["a URL as the text of an anchor with no URL in its href", 'Text <a href="#top">https://example.com/y</a> more.\n'],
+    ["an anchor whose tags sit on separate lines in a paragraph", 'Open <a name="top">\nhttps://example.com/y\n</a> now.\n'],
+    ["an anchor whose tags sit on separate lines in an HTML block", '<div>\n<a href="https://example.com/x">\nhttps://example.com/y\n</a>\n</div>\n'],
   ])("leaves %s byte-identical", async (_label, input) => {
     expect(await fix(input)).toBe(input);
   });
@@ -211,6 +215,11 @@ describe("no-bare-url autofix around HTML and links", () => {
   test("wraps only the bare URL on a line that also holds an HTML attribute", async () => {
     const input = 'See https://example.com/a or <a href="https://example.com/b">B</a>.\n';
     expect(await fix(input)).toBe('See <https://example.com/a> or <a href="https://example.com/b">B</a>.\n');
+  });
+
+  test("wraps a bare URL written after a closing anchor tag", async () => {
+    const input = 'Text <a href="#top">https://example.com/y</a> then https://example.com/after.\n';
+    expect(await fix(input)).toBe('Text <a href="#top">https://example.com/y</a> then <https://example.com/after>.\n');
   });
 
   test("stops a bare URL at an HTML tag written directly after it", async () => {

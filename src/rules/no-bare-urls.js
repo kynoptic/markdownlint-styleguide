@@ -53,7 +53,8 @@ const NON_PROSE_TOKEN_TYPES = new Set([
  *
  * A token spanning several lines, such as a code span that wraps or an HTML
  * block, covers the rest of its first line, every middle line, and the start
- * of its last line.
+ * of its last line. The text between an inline `<a ...>` tag and the next
+ * `</a>` among its siblings is link text, so it is covered too.
  *
  * @param {Array<{type: string, startLine: number, startColumn: number, endLine: number, endColumn: number, children: Array<any>}>} tokens
  *   Micromark tokens from `params.parsers.micromark.tokens`.
@@ -62,16 +63,27 @@ const NON_PROSE_TOKEN_TYPES = new Set([
  */
 function nonProseRanges(tokens, lineCount) {
   const ranges = Array.from({ length: lineCount }, () => /** @type {Array<[number, number]>} */ ([]));
+  const cover = (startLine, startColumn, endLine, endColumn) => {
+    for (let ln = startLine; ln <= endLine && ln <= lineCount; ln++) {
+      const start = ln === startLine ? startColumn - 1 : 0;
+      const end = ln === endLine ? endColumn - 1 : Infinity;
+      ranges[ln - 1].push([start, end]);
+    }
+  };
   const visit = (list) => {
+    let anchorOpen = null;
     for (const token of list) {
       if (!NON_PROSE_TOKEN_TYPES.has(token.type)) {
         visit(token.children);
         continue;
       }
-      for (let ln = token.startLine; ln <= token.endLine && ln <= lineCount; ln++) {
-        const start = ln === token.startLine ? token.startColumn - 1 : 0;
-        const end = ln === token.endLine ? token.endColumn - 1 : Infinity;
-        ranges[ln - 1].push([start, end]);
+      cover(token.startLine, token.startColumn, token.endLine, token.endColumn);
+      if (token.type !== 'htmlText') continue;
+      if (/^<a[\s>]/i.test(token.text)) {
+        anchorOpen = anchorOpen || token;
+      } else if (anchorOpen && /^<\/a\s*>/i.test(token.text)) {
+        cover(anchorOpen.endLine, anchorOpen.endColumn, token.startLine, token.startColumn);
+        anchorOpen = null;
       }
     }
   };
