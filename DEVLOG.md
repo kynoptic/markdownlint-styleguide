@@ -10,6 +10,8 @@ Engineering record — refactors, internal tooling, build changes, ADRs, depende
 - **The release checklist releases by GitHub tag instead of `npm publish`.** The package was never on the npm registry, and consumer lockfiles pin a tag's commit, so the checklist also forbids moving a published tag.
 - **The package stops shipping a test file and the validation tooling.** `package.json` `files` now excludes them; the removed root `.npmignore` listed both but had no effect, because `files` overrides it.
 - **The starter `templates/package.json` installs the current release.** A test fails when its pinned tag differs from `package.json`'s version, so a release that bumps one must bump both.
+- **The validation tool's config loader stops on a malformed config file.** It loaded whatever part of a truncated file parsed, so a run could silently use the wrong sources.
+- **The validation tool checks repo names and clones without a shell.** A space in the working directory split the clone path, and a `..` or leading `-` in a name escaped the clone folder or read as a `gh` option.
 
 ## [4.1.4] - 2026-11-30
 

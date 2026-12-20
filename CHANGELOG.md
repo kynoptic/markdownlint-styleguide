@@ -15,6 +15,8 @@ User-facing changes — new capabilities, behavior changes, fixes that affected 
 - **The BCE001 rule leaves product names like `eLedger` and `iTicket` alone.**
 - **The incremental lint cache no longer serves stale results.** Renamed headings, deleted targets, edited helper code, and package upgrades all invalidate cached entries.
 - **The SC001 and DTC001 rules run several times faster on long documents.**
+- **`mdsg` stops on a mistyped command, option, or preset.** It used to ignore the mistake and run the setup wizard; `--preset=basic` now works as well as `--preset basic`.
+- **Workflows from `mdsg init --github-action` run a supported Node version.** They pinned Node 20, below the package's own minimum.
 
 ## [4.1.4] - 2026-11-30
 
