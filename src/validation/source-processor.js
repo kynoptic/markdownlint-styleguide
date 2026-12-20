@@ -88,9 +88,10 @@ export async function processGitHubRepo(repoName, options) {
   // Validate repo name format and prevent shell injection
   // GitHub repo names can only contain alphanumeric characters, hyphens, underscores, and periods
   const repoNamePattern = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
-  // A ".." part would resolve the clone directory outside .tmp/validation-repos.
-  if (!repoNamePattern.test(repoName) || repoName.split('/').includes('..')) {
-    throw new Error('Invalid repository name. Expected format: owner/repo (alphanumeric characters, hyphens, underscores, and periods only; neither part may be "..")');
+  // A ".." part would resolve the clone directory outside .tmp/validation-repos,
+  // and gh would read a leading "-" as one of its own options.
+  if (!repoNamePattern.test(repoName) || repoName.split('/').includes('..') || repoName.startsWith('-')) {
+    throw new Error('Invalid repository name. Expected format: owner/repo (alphanumeric characters, hyphens, underscores, and periods only; neither part may be "..", and the name may not start with "-")');
   }
 
   const [owner, repo] = repoName.split('/');

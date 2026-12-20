@@ -229,6 +229,15 @@ describe('Source processor', () => {
       expect(fs.existsSync(argvLog)).toBe(false);
     });
 
+    // gh would read a leading dash as one of its own options rather than a repository.
+    test.each(['-R/repo', '--help/repo'])('test_should_reject_name_without_cloning_when_name_starts_with_dash_%s', (repoName) => {
+      const result = processInChild(repoName);
+
+      expect(result.status).toBe(3);
+      expect(result.stderr).toMatch(/Invalid repository name/);
+      expect(fs.existsSync(argvLog)).toBe(false);
+    });
+
     test('test_should_clone_when_segment_has_inner_dots_but_is_not_parent_directory', () => {
       const result = processInChild('owner/re..po');
 
