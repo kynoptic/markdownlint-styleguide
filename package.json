@@ -32,6 +32,8 @@
   },
   "files": [
     "src",
+    "!src/**/*.test.js",
+    "!src/validation",
     "scripts/cli.cjs",
     "scripts/init.cjs",
     "scripts/doctor.cjs",

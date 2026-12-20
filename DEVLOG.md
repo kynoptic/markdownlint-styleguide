@@ -4,6 +4,9 @@ Engineering record — refactors, internal tooling, build changes, ADRs, depende
 
 ## [Unreleased]
 
+- **The package stops shipping a test file and the validation tooling.** `package.json` `files` now excludes them; the removed root `.npmignore` listed both but had no effect, because `files` overrides it.
+- **The starter `templates/package.json` installs the current release.** A test fails when its pinned tag differs from `package.json`'s version, so a release that bumps one must bump both.
+
 ## [4.1.4] - 2026-11-30
 
 A project skill for measuring the rules on consumer repositories.
