@@ -26,11 +26,10 @@ describe('Three-tier autofix thresholds', () => {
     const result = shouldApplyAutofix('sentence-case', 'HELLO WORLD', 'Hello world', {});
 
     // High confidence should be auto-applied
-    if (result.confidence >= 0.7) {
-      expect(result.safe).toBe(true);
-      expect(result.requiresReview).toBe(false);
-      expect(result.tier).toBe('auto-fix');
-    }
+    expect(result.confidence).toBeGreaterThanOrEqual(0.7);
+    expect(result.safe).toBe(true);
+    expect(result.requiresReview).toBe(false);
+    expect(result.tier).toBe('auto-fix');
   });
 
   test('should mark medium confidence (0.3-0.7) as needing review', () => {
@@ -44,18 +43,18 @@ describe('Three-tier autofix thresholds', () => {
     // Create a scenario that produces medium confidence
     const result = shouldApplyAutofix(
       'sentence-case',
-      'Word Processing',  // "Word" is ambiguous (MS Word vs common word)
-      'Word processing',
+      'Word',  // "Word" is ambiguous (MS Word vs common word)
+      'word',
       { ambiguousTerm: 'Word' },
       config
     );
 
     // Medium confidence should require review
-    if (result.confidence >= 0.3 && result.confidence < 0.7) {
-      expect(result.safe).toBe(false);
-      expect(result.requiresReview).toBe(true);
-      expect(result.tier).toBe('needs-review');
-    }
+    expect(result.confidence).toBeGreaterThanOrEqual(0.3);
+    expect(result.confidence).toBeLessThan(0.7);
+    expect(result.safe).toBe(false);
+    expect(result.requiresReview).toBe(true);
+    expect(result.tier).toBe('needs-review');
   });
 
   test('should mark low confidence (<0.3) as skip', () => {
@@ -73,11 +72,10 @@ describe('Three-tier autofix thresholds', () => {
       config
     );
 
-    if (result.confidence < 0.3) {
-      expect(result.safe).toBe(false);
-      expect(result.requiresReview).toBe(false);
-      expect(result.tier).toBe('skip');
-    }
+    expect(result.confidence).toBeLessThan(0.3);
+    expect(result.safe).toBe(false);
+    expect(result.requiresReview).toBe(false);
+    expect(result.tier).toBe('skip');
   });
 });
 
@@ -172,16 +170,15 @@ describe('Three-tier decision result structure', () => {
 
     const result = shouldApplyAutofix(
       'sentence-case',
-      'Word Processing',
-      'Word processing',
+      'Word',
+      'word',
       {},
       config
     );
 
-    if (result.tier === 'needs-review') {
-      expect(result).toHaveProperty('suggestedFix');
-      expect(result.suggestedFix).toBe('Word processing');
-    }
+    expect(result.tier).toBe('needs-review');
+    expect(result).toHaveProperty('suggestedFix');
+    expect(result.suggestedFix).toBe('word');
   });
 });
 
@@ -226,20 +223,21 @@ describe('createSafeFixInfo with three-tier system', () => {
       insertText: 'word'
     };
 
-    // Simulate a medium-confidence scenario
+    // "Word" alone is ambiguous, which lands it in the needs-review tier
+    expect(shouldApplyAutofix('sentence-case', 'Word', 'word', {}, config).tier)
+      .toBe('needs-review');
+
     const result = createSafeFixInfo(
       originalFixInfo,
       'sentence-case',
       'Word',  // Ambiguous
       'word',
-      { forceConfidence: 0.5 },  // Force medium confidence for testing
+      {},
       config
     );
 
     // Medium confidence should NOT auto-fix
-    if (result === null || (result._safety && result._safety.confidence < 0.7)) {
-      expect(result === null || result._safety.confidence < 0.7).toBe(true);
-    }
+    expect(result).toBeNull();
   });
 
   test('should include _reviewInfo for needs-review tier', () => {
@@ -282,12 +280,12 @@ describe('Configuration options for three-tier system', () => {
       reviewThreshold: 0.3
     };
 
-    const result = shouldApplyAutofix('backtick', 'package.json', '`package.json`', {}, config);
+    const result = shouldApplyAutofix('backtick', 'useState', '`useState`', {}, config);
 
     // With higher threshold, some fixes that were auto-fix become needs-review
-    if (result.confidence >= 0.7 && result.confidence < 0.8) {
-      expect(result.tier).toBe('needs-review');
-    }
+    expect(result.confidence).toBeGreaterThanOrEqual(0.7);
+    expect(result.confidence).toBeLessThan(0.8);
+    expect(result.tier).toBe('needs-review');
   });
 
   test('should support custom review threshold', () => {
@@ -297,12 +295,12 @@ describe('Configuration options for three-tier system', () => {
       reviewThreshold: 0.4  // Higher than default
     };
 
-    const result = shouldApplyAutofix('backtick', 'a', '`a`', {}, config);
+    const result = shouldApplyAutofix('backtick', 'npm', '`npm`', {}, config);
 
     // With higher review threshold, some fixes that were needs-review become skip
-    if (result.confidence >= 0.3 && result.confidence < 0.4) {
-      expect(result.tier).toBe('skip');
-    }
+    expect(result.confidence).toBeGreaterThanOrEqual(0.3);
+    expect(result.confidence).toBeLessThan(0.4);
+    expect(result.tier).toBe('skip');
   });
 
   test('should support alwaysReview terms list', () => {
@@ -395,10 +393,9 @@ describe('Heuristics for ambiguity detection', () => {
       config
     );
 
-    if (result.ambiguityInfo) {
-      expect(result.ambiguityInfo).toHaveProperty('type');
-      expect(['proper-noun-or-common', 'programming-language', 'product-name', 'semver-term'])
-        .toContain(result.ambiguityInfo.type);
-    }
+    expect(result.ambiguityInfo).toBeDefined();
+    expect(result.ambiguityInfo).toHaveProperty('type');
+    expect(['proper-noun-or-common', 'programming-language', 'product-name', 'semver-term'])
+      .toContain(result.ambiguityInfo.type);
   });
 });
