@@ -7,17 +7,29 @@ import os from 'os';
 import path from 'path';
 import { spawnSync } from 'child_process';
 import { fileURLToPath, pathToFileURL } from 'url';
-import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
-import { processLocalFile, processLocalDirectory, processGitHubRepo } from '../../../src/validation/source-processor.js';
+import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach, jest } from '@jest/globals';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// Mock the subprocess boundary before the module under test loads, so clone
+// commands are asserted rather than run.
+const execFileSync = jest.fn();
+const execSync = jest.fn();
+jest.unstable_mockModule('child_process', () => ({ execFileSync, execSync }));
+let processLocalFile;
+let processLocalDirectory;
+let processGitHubRepo;
 
 // Use existing test fixtures
 const FIXTURES_DIR = path.join(__dirname, '../../fixtures');
 const TEMP_TEST_DIR = path.join(__dirname, '../../tmp/validation-test');
 
 describe('Source processor', () => {
+  beforeAll(async () => {
+    ({ processLocalFile, processLocalDirectory, processGitHubRepo } = await import('../../../src/validation/source-processor.js'));
+  });
+
   beforeAll(() => {
     // Create temp directory for tests
     fs.mkdirSync(TEMP_TEST_DIR, { recursive: true });
@@ -109,8 +121,6 @@ describe('Source processor', () => {
     });
 
     test('test_should_accept_valid_repo_when_name_has_allowed_characters', async () => {
-      // Test that valid repo names with allowed characters would pass validation
-      // Note: We're only testing the validation, not actual cloning
       const validRepoNames = [
         'owner/repo',
         'owner-name/repo-name',
@@ -119,14 +129,27 @@ describe('Source processor', () => {
         'owner123/repo456',
         'my-org/my.repo_123'
       ];
+      // Clone directories are created under the working directory, so run from a
+      // throwaway directory rather than the checkout.
+      const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mdsg-valid-'));
+      const savedCwd = process.cwd();
+      process.chdir(workDir);
+      try {
+        for (const repoName of validRepoNames) {
+          execFileSync.mockClear();
 
-      for (const repoName of validRepoNames) {
-        // The function will fail at clone stage, but should pass validation
-        // We check that it doesn't throw the validation error
-        const outcome = await processGitHubRepo(repoName, { customRules: [] })
-          .then(() => null, (error) => error);
-        // Should fail at clone stage, not validation
-        expect(outcome?.message ?? '').not.toContain('alphanumeric characters');
+          await processGitHubRepo(repoName, { customRules: [] });
+
+          const [owner, repo] = repoName.split('/');
+          expect(execFileSync).toHaveBeenCalledWith(
+            'gh',
+            ['repo', 'clone', repoName, path.join(process.cwd(), '.tmp', 'validation-repos', owner, repo)],
+            expect.any(Object)
+          );
+        }
+      } finally {
+        process.chdir(savedCwd);
+        fs.rmSync(workDir, { recursive: true, force: true });
       }
     });
 
