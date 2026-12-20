@@ -22,7 +22,6 @@ import {
   logValidationErrors,
   createMarkdownlintLogger
 } from './config-validation.js';
-import { buildLineContext } from './shared-context.js';
 
 // Performance optimization: Cache for file existence and heading extraction
 // These caches are shared across all rule invocations within a single lint run
@@ -339,6 +338,56 @@ function escapeRegExp(string) {
 }
 
 /**
+ * Read a resource destination's text from its micromark token, without the
+ * angle brackets of a `<...>` destination and with backslash escapes resolved,
+ * so `docs/a\(1\).md` becomes `docs/a(1).md`.
+ * @param {import("markdownlint").MicromarkToken} destination - A `resourceDestination` token
+ * @returns {string} The destination as written, or "" for an empty `<>`
+ */
+function destinationText(destination) {
+  const wrapper = destination.children[0];
+  const string = wrapper?.children.find((child) => child.type === 'resourceDestinationString');
+  if (!string) {
+    return '';
+  }
+  return string.children
+    .map((child) => child.type === 'characterEscape' ? child.text.slice(1) : child.text)
+    .join('');
+}
+
+/**
+ * Collect every inline link and image that has a resource destination, in
+ * document order. Reference-style links carry no destination and are skipped.
+ * micromark already leaves out code spans and code blocks, and keeps a link's
+ * title in its own token, so the destination is never mixed with either.
+ * @param {import("markdownlint").MicromarkToken[]} tokens - Document tokens
+ * @returns {{ token: import("markdownlint").MicromarkToken, url: string }[]} Links and their destinations
+ */
+function collectLinks(tokens) {
+  /** @type {{ token: import("markdownlint").MicromarkToken, url: string }[]} */
+  const links = [];
+  /** @param {import("markdownlint").MicromarkToken[]} list */
+  const walk = (list) => {
+    for (const token of list) {
+      if (token.type === 'link' || token.type === 'image') {
+        const resource = token.children.find((child) => child.type === 'resource');
+        const destination = resource?.children.find((child) => child.type === 'resourceDestination');
+        if (destination) {
+          links.push({ token, url: destinationText(destination) });
+        }
+      }
+      // markdownlint re-parses an HTML block's content into children, but
+      // GitHub renders that content as raw HTML, so a link there is not a link.
+      if (token.type !== 'htmlFlow') {
+        walk(token.children || []);
+      }
+    }
+  };
+  walk(tokens);
+  return links;
+}
+
+/**
  * Main rule implementation.
  * @param {import("markdownlint").RuleParams} params - Parsed Markdown input
  * @param {import("markdownlint").RuleOnError} onError - Callback to report violations
@@ -415,146 +464,116 @@ function noDeadInternalLinks(params, onError) {
   const currentFileContent = params.lines.join('\n');
   const currentFileHeadings = extractHeadings(currentFileContent);
 
-  // Parse tokens for links if available (future enhancement)
-  // const tokens = params.parsers?.micromark?.tokens || [];
-  
-  // Pattern to match markdown links: [text](url)
-  // PERFORMANCE: Regex compilation is cached by V8, so this is not a bottleneck
-  const linkPattern = /\[([^\]]+)\]\(([^)]+)\)/g;
+  for (const { token, url: linkUrl } of collectLinks(params.parsers?.micromark?.tokens || [])) {
+    const lineNumber = token.startLine;
+    const columnStart = token.startColumn;
+    // A link that wraps onto later lines is reported to the end of its first line.
+    const rangeEnd = token.endLine === token.startLine
+      ? token.endColumn
+      : lines[token.startLine - 1].length + 1;
 
-  // Shared context map handles fenced code and inline code so links inside
-  // them are not scanned, keeping context detection consistent across rules.
-  const context = buildLineContext(lines);
-
-  for (let i = 0; i < lines.length; i++) {
-    const lineNumber = i + 1;
-    const line = lines[i];
-
-    // Skip every line inside a fenced code block.
-    if (context.isInFencedCode(i)) {
+    // Skip external links (http://, https://, mailto:, etc.)
+    if (/^[a-z]+:/.test(linkUrl)) {
       continue;
     }
-
-    linkPattern.lastIndex = 0;
-    let match;
-    while ((match = linkPattern.exec(line)) !== null) {
-      // const linkText = match[1]; // unused for now
-      let linkUrl = match[2];
-      const columnStart = match.index + 1;
-
-      // Skip links whose opening bracket sits inside an inline code span.
-      if (context.isInInlineCode(i, match.index)) {
-        continue;
-      }
-
-      // Strip a single pair of angle brackets from the destination:
-      // [text](<path with spaces.md>) -> "path with spaces.md".
-      if (linkUrl.startsWith('<') && linkUrl.endsWith('>')) {
-        linkUrl = linkUrl.slice(1, -1);
-      }
-      
-      // Skip external links (http://, https://, mailto:, etc.)
-      if (/^[a-z]+:/.test(linkUrl)) {
-        continue;
-      }
-      
-      // Skip links that start with # (same-page anchors)
-      if (linkUrl.startsWith('#')) {
-        // Validate these against current file's headings if configured
-        // PERFORMANCE: Uses pre-extracted currentFileHeadings to avoid repeated parsing
-        if (checkAnchors) {
-          const anchor = linkUrl.substring(1);
-          if (anchor && currentFile) {
-            // Slugs are lowercase; GitHub matches fragments case-insensitively.
-            if (!currentFileHeadings.includes(anchor.toLowerCase())) {
-              onError({
-                lineNumber,
-                detail: `Heading anchor "#${anchor}" not found in current file`,
-                context: match[0],
-                range: [columnStart, match[0].length]
-              });
-            }
-          }
-        }
-        continue;
-      }
-      
-      // Parse the link URL to separate file path and anchor, then percent-decode
-      // the path so URL-encoded spaces and other escapes resolve to real files.
-      const [rawFilePath, anchor] = linkUrl.split('#');
-      const filePath = decodeLinkPath(rawFilePath);
-
-      if (filePath) {
-        // Check if this path should be ignored
-        if (ignoredPaths.some(ignored => filePath.includes(ignored))) {
-          continue;
-        }
-
-        // Skip placeholder patterns if configured
-        if (allowPlaceholders && isPlaceholder(filePath, placeholderPatterns)) {
-          continue;
-        }
-
-        // Resolve the relative path. Under linkBase "root", non-absolute links
-        // resolve from the repo root; otherwise from the current file's dir.
-        const resolvedPath = linkBaseDir && !path.isAbsolute(filePath)
-          ? path.resolve(linkBaseDir, filePath)
-          : resolvePath(currentFile, filePath);
-        
-        // Check if it's a directory link (ends with /)
-        const isDirectory = filePath.endsWith('/');
-        
-        // PERFORMANCE: File existence checks are now cached to avoid redundant fs.statSync calls
-        // For directories, check if the directory exists
-        // For files, check if the file exists (try with and without .md extension)
-        let exists;
-
-        if (isDirectory) {
-          exists = fileExists(resolvedPath);
-        } else {
-          exists = fileExists(resolvedPath);
-          
-          // If not found and doesn't have extension, try with allowed extensions
-          // PERFORMANCE: Extension checking uses cached fileExists results
-          if (!exists && !path.extname(filePath)) {
-            for (const ext of allowedExtensions) {
-              if (fileExists(resolvedPath + ext)) {
-                exists = true;
-                break;
-              }
-            }
-          }
-        }
-        
-        if (!exists) {
-          onError({
-            lineNumber,
-            detail: `Link target "${filePath}" does not exist`,
-            context: match[0],
-            range: [columnStart, match[0].length]
-          });
-        } else if (anchor && checkAnchors) {
-          // If file exists and there's an anchor, validate the anchor
-          // PERFORMANCE: Anchor validation uses cached file content and heading extraction
-          let targetFile = resolvedPath;
-          if (!path.extname(filePath)) {
-            // Try to find the file with an allowed extension
-            for (const ext of allowedExtensions) {
-              if (fileExists(resolvedPath + ext)) {
-                targetFile = resolvedPath + ext;
-                break;
-              }
-            }
-          }
-          
-          if (!anchorExists(targetFile, anchor)) {
+    
+    // Skip links that start with # (same-page anchors)
+    if (linkUrl.startsWith('#')) {
+      // Validate these against current file's headings if configured
+      // PERFORMANCE: Uses pre-extracted currentFileHeadings to avoid repeated parsing
+      if (checkAnchors) {
+        const anchor = linkUrl.substring(1);
+        if (anchor && currentFile) {
+          // Slugs are lowercase; GitHub matches fragments case-insensitively.
+          if (!currentFileHeadings.includes(anchor.toLowerCase())) {
             onError({
               lineNumber,
-              detail: `Heading anchor "#${anchor}" not found in "${filePath}"`,
-              context: match[0],
-              range: [columnStart, match[0].length]
+              detail: `Heading anchor "#${anchor}" not found in current file`,
+              context: token.text,
+              range: [columnStart, rangeEnd - columnStart]
             });
           }
+        }
+      }
+      continue;
+    }
+    
+    // Parse the link URL to separate file path and anchor, drop a query string
+    // such as "?plain=1", then percent-decode the path so URL-encoded spaces
+    // and other escapes resolve to real files.
+    const [pathAndQuery, anchor] = linkUrl.split('#');
+    const filePath = decodeLinkPath(pathAndQuery.split('?')[0]);
+
+    if (filePath) {
+      // Check if this path should be ignored
+      if (ignoredPaths.some(ignored => filePath.includes(ignored))) {
+        continue;
+      }
+
+      // Skip placeholder patterns if configured
+      if (allowPlaceholders && isPlaceholder(filePath, placeholderPatterns)) {
+        continue;
+      }
+
+      // Resolve the relative path. Under linkBase "root", non-absolute links
+      // resolve from the repo root; otherwise from the current file's dir.
+      const resolvedPath = linkBaseDir && !path.isAbsolute(filePath)
+        ? path.resolve(linkBaseDir, filePath)
+        : resolvePath(currentFile, filePath);
+      
+      // Check if it's a directory link (ends with /)
+      const isDirectory = filePath.endsWith('/');
+      
+      // PERFORMANCE: File existence checks are now cached to avoid redundant fs.statSync calls
+      // For directories, check if the directory exists
+      // For files, check if the file exists (try with and without .md extension)
+      let exists;
+
+      if (isDirectory) {
+        exists = fileExists(resolvedPath);
+      } else {
+        exists = fileExists(resolvedPath);
+        
+        // If not found and doesn't have extension, try with allowed extensions
+        // PERFORMANCE: Extension checking uses cached fileExists results
+        if (!exists && !path.extname(filePath)) {
+          for (const ext of allowedExtensions) {
+            if (fileExists(resolvedPath + ext)) {
+              exists = true;
+              break;
+            }
+          }
+        }
+      }
+      
+      if (!exists) {
+        onError({
+          lineNumber,
+          detail: `Link target "${filePath}" does not exist`,
+          context: token.text,
+          range: [columnStart, rangeEnd - columnStart]
+        });
+      } else if (anchor && checkAnchors) {
+        // If file exists and there's an anchor, validate the anchor
+        // PERFORMANCE: Anchor validation uses cached file content and heading extraction
+        let targetFile = resolvedPath;
+        if (!path.extname(filePath)) {
+          // Try to find the file with an allowed extension
+          for (const ext of allowedExtensions) {
+            if (fileExists(resolvedPath + ext)) {
+              targetFile = resolvedPath + ext;
+              break;
+            }
+          }
+        }
+        
+        if (!anchorExists(targetFile, anchor)) {
+          onError({
+            lineNumber,
+            detail: `Heading anchor "#${anchor}" not found in "${filePath}"`,
+            context: token.text,
+            range: [columnStart, rangeEnd - columnStart]
+          });
         }
       }
     }

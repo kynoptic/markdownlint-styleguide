@@ -10,12 +10,35 @@ import fs from 'fs';
 import os from 'os';
 import { fileURLToPath } from 'url';
 import { lint } from 'markdownlint/promise';
+import { lint as lintSync } from 'markdownlint/sync';
 import noDeadInternalLinksRule, { _forTesting, clearCaches } from '../../src/rules/no-dead-internal-links.js';
 
 const { getCacheStats } = _forTesting;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+/**
+ * Parse markdown the way markdownlint does and return the micromark tokens it
+ * hands a rule, so direct calls to the rule function see real links.
+ * @param {string} markdown - Markdown content
+ * @returns {object[]} The document's micromark tokens
+ */
+function micromarkTokens(markdown) {
+  let tokens = [];
+  lintSync({
+    strings: { capture: markdown },
+    config: { default: false, 'capture-tokens': true },
+    customRules: [{
+      names: ['capture-tokens'],
+      description: 'Capture micromark tokens',
+      tags: ['test'],
+      parser: 'micromark',
+      function: (params) => { tokens = params.parsers.micromark.tokens; }
+    }]
+  });
+  return tokens;
+}
 
 /**
  * Helper function to run the rule on a file with proper file path context.
@@ -52,7 +75,7 @@ function runRuleOnFile(filePath) {
     lines: content.split('\n'),
     parsers: {
       micromark: {
-        tokens: []
+        tokens: micromarkTokens(content)
       }
     }
   };
@@ -80,7 +103,7 @@ function runRuleWithContent(markdown, fileName, config = {}) {
     },
     parsers: {
       micromark: {
-        tokens: []
+        tokens: micromarkTokens(markdown)
       }
     }
   };
@@ -1414,7 +1437,7 @@ describe('watch-mode stale cache (NIL001 #204)', () => {
         name: filePath,
         lines: content.split('\n'),
         config: { 'no-dead-internal-links': { checkAnchors: false } },
-        parsers: { micromark: { tokens: [] } }
+        parsers: { micromark: { tokens: micromarkTokens(content) } }
       },
       (e) => errors.push(e)
     );

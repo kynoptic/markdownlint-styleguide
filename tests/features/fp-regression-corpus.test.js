@@ -13,6 +13,9 @@
  *   slug, code-context, hyphenated headings, all-caps alphanumerics,
  *   dotted tokens, URL-as-path, prose homographs.
  */
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { lint } from 'markdownlint/promise';
 import sentenceCaseHeading from '../../src/rules/sentence-case-heading.js';
 import backtickCodeElements from '../../src/rules/backtick-code-elements.js';
@@ -139,6 +142,56 @@ describe('FP regression corpus - no-dead-internal-links (DL001)', () => {
       const content = '[x](./definitely-missing-file.md)';
       const errors = await lintWithRule(content, noDeadInternalLinks);
       expect(errors.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('link destinations beyond a bare path', () => {
+    let dir;
+    let source;
+
+    beforeAll(() => {
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl001-destinations-'));
+      fs.mkdirSync(path.join(dir, 'docs'));
+      fs.writeFileSync(path.join(dir, 'docs', 'guide.md'), '# Guide\n\n## Setup\n');
+      fs.writeFileSync(path.join(dir, 'docs', 'a(1).md'), '# Copy\n');
+      source = path.join(dir, 'page.md');
+    });
+
+    afterAll(() => {
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    /**
+     * Lint content as if it lived in the temporary folder, so relative
+     * destinations resolve against the files created above.
+     * @param {string} content - Markdown content to lint.
+     * @returns {Promise<string[]>} Error details for the content.
+     */
+    async function lintInDir(content) {
+      const result = await lint({
+        strings: { [source]: content },
+        config: { default: false, 'no-dead-internal-links': true },
+        customRules: [noDeadInternalLinks]
+      });
+      return (result[source] || []).map((e) => e.errorDetail);
+    }
+
+    const destinationCases = [
+      ['a link title', '[x](docs/guide.md "Guide title")', '[x](docs/missing.md "Guide title")', 'Link target "docs/missing.md" does not exist'],
+      ['a query string', '[x](docs/guide.md?plain=1)', '[x](docs/missing.md?plain=1)', 'Link target "docs/missing.md" does not exist'],
+      ['parentheses in the path', '[x](docs/a(1).md)', '[x](docs/a(2).md)', 'Link target "docs/a(2).md" does not exist'],
+      ['escaped parentheses in the path', '[x](docs/a\\(1\\).md)', '[x](docs/a\\(2\\).md)', 'Link target "docs/a(2).md" does not exist'],
+      ['a title after an anchor', '[x](docs/guide.md#setup "Guide")', '[x](docs/guide.md#teardown "Guide")', 'Heading anchor "#teardown" not found in "docs/guide.md"']
+    ];
+
+    describe.each(destinationCases)('%s', (_label, falsePositive, truePositive, detail) => {
+      test('should not report the false-positive fixture', async () => {
+        expect(await lintInDir(falsePositive)).toEqual([]);
+      });
+
+      test('should still report the same-class true positive', async () => {
+        expect(await lintInDir(truePositive)).toEqual([detail]);
+      });
     });
   });
 });

@@ -189,7 +189,7 @@ Validate internal links to files and heading anchors. Reports links whose target
 
 ### How link targets resolve
 
-A link inside inline code or a code block is not checked. The rule percent-decodes a link path before every other check, so `How%20to.md` finds `How to.md`; a malformed escape such as a bare `%` falls back to the path as written. Angle brackets around a destination, as in `[guide](<How to.md>)`, are removed first. A link without an extension also matches a file with an extension from `allowedExtensions`. A link that starts with `/` is checked as an absolute path on disk under either `linkBase` setting.
+The rule checks inline links and images, reading each destination from markdownlint's micromark parse, so a link title (`[guide](docs/guide.md "Guide")`) and balanced or escaped parentheses in a path (`docs/a(1).md`) are handled as CommonMark does. Reference-style links are not checked. A link inside inline code, a code block, or an HTML block is not checked, since GitHub renders none of them as a link. A query string such as `?plain=1` is dropped before the path resolves. The rule percent-decodes a link path before every other check, so `How%20to.md` finds `How to.md`; a malformed escape such as a bare `%` falls back to the path as written. Angle brackets around a destination, as in `[guide](<How to.md>)`, are removed first. A link without an extension also matches a file with an extension from `allowedExtensions`. A link that starts with `/` is checked as an absolute path on disk under either `linkBase` setting.
 
 ### Placeholders
 
