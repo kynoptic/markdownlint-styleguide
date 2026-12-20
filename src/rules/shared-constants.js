@@ -567,6 +567,20 @@ export const ambiguousTerms = {
 };
 
 /**
+ * Look up a word in a term table (`casingTerms`, `ambiguousTerms`, or a
+ * config-merged copy) by own property only. A plain `table[word]` read finds
+ * `Object.prototype` members, so "constructor" or "__proto__" would read as a
+ * known term.
+ * @template T
+ * @param {Record<string, T>} table - Term table keyed by lowercase word.
+ * @param {string} word - Lowercase lookup key.
+ * @returns {T|undefined} The table entry, or undefined when the word has none.
+ */
+export function lookupTerm(table, word) {
+  return Object.hasOwn(table, word) ? table[word] : undefined;
+}
+
+/**
  * Additional terms to ignore in the `backtick-code-elements` rule, not covered by casingTerms.
  * @type {readonly string[]}
  */

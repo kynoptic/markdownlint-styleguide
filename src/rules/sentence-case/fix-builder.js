@@ -8,7 +8,7 @@
 import { createSafeFixInfo } from '../autofix-safety.js';
 import { isAllCapsHeading, prepareTextForValidation, stripLeadingSymbols } from './case-classifier.js';
 import { escapeRegExp } from '../shared-utils.js';
-import { contextualAllCapsTerms } from '../shared-constants.js';
+import { contextualAllCapsTerms, lookupTerm } from '../shared-constants.js';
 import { exemptCodeTokens, isProtectedToken, splitTokenAffixes } from './word-validators.js';
 
 /**
@@ -229,15 +229,15 @@ export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}, opt
     // author's casing, since the checker accepts either form.
     if (isProtectedToken(w, specialCasedTerms, protectAcronymShapes)) {
       firstVisibleWordCased = true;
-      const configured = specialCasedTerms[lowerCore];
-      return configured && !ambiguousTerms[lowerCore] ? lead + configured + trail : w;
+      const configured = lookupTerm(specialCasedTerms, lowerCore);
+      return configured && !lookupTerm(ambiguousTerms, lowerCore) ? lead + configured + trail : w;
     }
 
     // Preserve ambiguous terms - they could be common nouns or proper nouns
     // (e.g., "Word" could be common noun "word" or Microsoft Word)
     // But only preserve if they're already in valid form (capitalized like a proper noun)
     // Don't preserve ALL CAPS or all lowercase - convert those appropriately
-    if (ambiguousTerms[lowerCore]) {
+    if (lookupTerm(ambiguousTerms, lowerCore)) {
       // A deliberately mixed-case proper noun — an internal capital like
       // "qBittorrent" or a leading digit/symbol like "1Password" — must survive
       // --fix verbatim. Plain sentence-casing capitalizes the first character
@@ -279,12 +279,12 @@ export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}, opt
       // Sentence form only: a short all-caps word is already protected in
       // mixed-case text, and in an all-caps span it must be lowercased.
       const isCapitalized = core === core.charAt(0).toUpperCase() + core.slice(1).toLowerCase();
-      if (capitalizedFollowers.has(index) && !specialCasedTerms[lowerCore] && isCapitalized) {
+      if (capitalizedFollowers.has(index) && !lookupTerm(specialCasedTerms, lowerCore) && isCapitalized) {
         return w;
       }
     }
 
-    if (specialCasedTerms[lowerCore]) {
+    if (lookupTerm(specialCasedTerms, lowerCore)) {
       // Contextual ALL_CAPS terms (NOTE, TIP, etc.) should follow normal sentence case
       // unless the word is already ALL_CAPS in the input
       if (contextualAllCapsTerms.has(lowerCore) && core !== core.toUpperCase()) {
@@ -298,7 +298,7 @@ export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}, opt
       if (!firstVisibleWordCased) {
         firstVisibleWordCased = true;
       }
-      return lead + specialCasedTerms[lowerCore] + trail;
+      return lead + lookupTerm(specialCasedTerms, lowerCore) + trail;
     }
 
     if (!firstVisibleWordCased) {

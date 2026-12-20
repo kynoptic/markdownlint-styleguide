@@ -6,7 +6,7 @@
  */
 
 import { getTelemetry } from './autofix-telemetry.js';
-import { ambiguousTerms } from './shared-constants.js';
+import { ambiguousTerms, lookupTerm } from './shared-constants.js';
 import { getNeedsReviewReporter } from '../cli/needs-review-reporter.js';
 import { calculateSentenceCaseConfidence, calculateBacktickConfidence, analyzeCodeVsNaturalLanguage } from './autofix-confidence.js';
 
@@ -150,8 +150,8 @@ function detectAmbiguity(text) {
 
   for (const word of words) {
     const cleanWord = word.replace(/[^a-z]/g, '');
-    if (ambiguousTerms[cleanWord]) {
-      const termInfo = ambiguousTerms[cleanWord];
+    const termInfo = lookupTerm(ambiguousTerms, cleanWord);
+    if (termInfo) {
 
       // Determine ambiguity type based on the reason
       let type = 'proper-noun-or-common';

@@ -29,7 +29,7 @@
  * }
  */
 
-import { casingTerms as defaultCasingTerms, ambiguousTerms } from './shared-constants.js';
+import { casingTerms as defaultCasingTerms, ambiguousTerms, lookupTerm } from './shared-constants.js';
 import {
   validateStringArray,
   validateBoolean,
@@ -195,7 +195,7 @@ function basicSentenceCaseHeadingFunction(params, onError) {
     allowedSingleWords.forEach((term) => {
       const key = term.toLowerCase();
       // Do not override a built-in ambiguous entry.
-      if (!effectiveAmbiguousTerms[key]) {
+      if (!lookupTerm(effectiveAmbiguousTerms, key)) {
         effectiveAmbiguousTerms[key] = {
           properForm: term,
           reason: 'User-configured proper noun (allowed capitalized; lowercase homograph not flagged)'
