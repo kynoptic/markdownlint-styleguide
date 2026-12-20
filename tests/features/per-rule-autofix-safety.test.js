@@ -285,6 +285,30 @@ describe('autofix safety config validation', () => {
     expect(result.errors.some(e => e.field === 'unknownField')).toBe(true);
   });
 
+  describe('threshold order', () => {
+    test('test_should_report_error_naming_both_settings_when_confidence_below_review', () => {
+      const result = validateAutofixSafetyConfig({ confidenceThreshold: 0.4, reviewThreshold: 0.6 });
+
+      expect(result.isValid).toBe(false);
+      expect(result.errors).toEqual([
+        expect.objectContaining({
+          message: expect.stringMatching(/confidenceThreshold.*reviewThreshold/)
+        })
+      ]);
+    });
+
+    test('test_should_compare_with_default_review_threshold_when_only_confidence_is_set', () => {
+      const result = validateAutofixSafetyConfig({ confidenceThreshold: 0.2 });
+
+      expect(result.isValid).toBe(false);
+      expect(result.errors[0].message).toContain('reviewThreshold');
+    });
+
+    test('test_should_accept_equal_thresholds_when_validating', () => {
+      expect(validateAutofixSafetyConfig({ confidenceThreshold: 0.5, reviewThreshold: 0.5 }).isValid).toBe(true);
+    });
+  });
+
   describe('conflicting word lists', () => {
     test('GIVEN a word in both safeWords and unsafeWords WHEN validating THEN returns error', () => {
       const result = validateAutofixSafetyConfig({

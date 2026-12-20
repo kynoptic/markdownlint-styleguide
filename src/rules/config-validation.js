@@ -6,6 +6,8 @@
  * with clear error messages and helpful guidance.
  */
 
+import { THREE_TIER_THRESHOLDS } from './autofix-safety.js';
+
 /**
  * @typedef {Object} ValidationError
  * @property {string} field - The configuration field that failed validation
@@ -321,6 +323,21 @@ export function validateAutofixSafetyConfig(config) {
   }
 
   const result = validateConfig(config, AUTOFIX_SAFETY_SCHEMA, 'autofix-safety');
+
+  // The auto-fix threshold must not sit below the review threshold, or the
+  // needs-review tier becomes unreachable. A threshold left unset takes its default.
+  const confidenceThreshold = config.confidenceThreshold ?? THREE_TIER_THRESHOLDS.autoFix;
+  const reviewThreshold = config.reviewThreshold ?? THREE_TIER_THRESHOLDS.needsReview;
+  if (typeof confidenceThreshold === 'number' && typeof reviewThreshold === 'number' &&
+      confidenceThreshold < reviewThreshold) {
+    result.errors.push({
+      field: 'confidenceThreshold/reviewThreshold',
+      message: `confidenceThreshold (${confidenceThreshold}) must not be below reviewThreshold (${reviewThreshold})`,
+      value: { confidenceThreshold, reviewThreshold },
+      expected: 'confidenceThreshold >= reviewThreshold'
+    });
+    result.isValid = false;
+  }
 
   // Check for conflicts between safeWords and unsafeWords
   if (Array.isArray(config.safeWords) && Array.isArray(config.unsafeWords)) {
