@@ -25,7 +25,6 @@ import { THREE_TIER_THRESHOLDS } from './autofix-safety.js';
 /**
  * @typedef {Object} TelemetryConfig
  * @property {boolean} enabled - Whether telemetry is enabled
- * @property {string} [outputFile] - Optional file path for JSON output
  * @property {boolean} [verbose] - Whether to log verbose output
  */
 
