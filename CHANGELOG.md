@@ -7,6 +7,14 @@ User-facing changes — new capabilities, behavior changes, fixes that affected 
 ### Fixed
 
 - **The basic preset runs only its two custom rules.** It switches off the bare-URL, dead-link, ampersand, and empty-list-item rules that `"default": true` had been turning on, and the VS Code templates now carry exactly their preset's rules.
+- **The BU001 rule leaves HTML, link text, and code spans alone.** Its fix no longer breaks `<a>` and `<img>` tags, nests a link inside a link, or swallows a table's `|` divider.
+- **The DL001 rule accepts links with titles, query strings, and parentheses.** It now also checks links in nested lists and images with empty alt text, so archived pages can surface broken images.
+- **The DL001 rule reports dead links whose names merely contain "link" or "workflow".** All-caps template tokens such as `SURVEY_LINK` still count as placeholders.
+- **The DL001 rule notices files created, deleted, or edited between lints.** Editors and watch mode no longer need a restart to clear a stale result.
+- **The DTC001 rule no longer guesses the year of a year-less date.** Set `defaultYear` to have such dates checked.
+- **The BCE001 rule leaves product names like `eLedger` and `iTicket` alone.**
+- **The incremental lint cache no longer serves stale results.** Renamed headings, deleted targets, edited helper code, and package upgrades all invalidate cached entries.
+- **The SC001 and DTC001 rules run several times faster on long documents.**
 
 ## [4.1.4] - 2026-11-30
 
