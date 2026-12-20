@@ -202,18 +202,19 @@ describe('doctor.cjs', () => {
     });
 
     it('should list loaded rules on success', () => {
+      let output;
       try {
-        const output = execSync('node ' + scriptPath, {
+        output = execSync('node ' + scriptPath, {
           encoding: 'utf8',
           cwd: process.cwd(),
         });
-
-        if (output.includes('Custom rules loadable') && output.includes('✓')) {
-          expect(output).toMatch(/Loaded \d+ rules/);
-        }
       } catch (err) {
-        // If build artifacts don't exist, that's expected in some test scenarios
+        // A failing unrelated check exits non-zero; the rule list is still printed
+        output = err.stdout || '';
       }
+
+      expect(output).toContain('Custom rules loadable');
+      expect(output).toMatch(/Loaded \d+ rules/);
     });
   });
 
@@ -244,18 +245,13 @@ describe('doctor.cjs', () => {
         'utf8'
       );
 
-      try {
-        const output = execSync('node ' + scriptPath, {
-          encoding: 'utf8',
-          cwd: tempDir,
-        });
+      const output = execSync('node ' + scriptPath, {
+        encoding: 'utf8',
+        cwd: tempDir,
+      });
 
-        if (!output.includes('failed') || output.includes('0 failed')) {
-          expect(output).toMatch(/All checks passed|Some warnings found/);
-        }
-      } catch (err) {
-        // Expected if rules can't be loaded from temp dir
-      }
+      expect(output).toMatch(/\b0 failed/);
+      expect(output).toMatch(/All checks passed|Some warnings found/);
     });
 
     it('should use colored output', () => {

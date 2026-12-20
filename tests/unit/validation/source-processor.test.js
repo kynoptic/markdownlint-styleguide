@@ -121,12 +121,10 @@ describe('Source processor', () => {
       for (const repoName of validRepoNames) {
         // The function will fail at clone stage, but should pass validation
         // We check that it doesn't throw the validation error
-        try {
-          await processGitHubRepo(repoName, { customRules: [] });
-        } catch (error) {
-          // Should fail at clone stage, not validation
-          expect(error.message).not.toContain('alphanumeric characters');
-        }
+        const outcome = await processGitHubRepo(repoName, { customRules: [] })
+          .then(() => null, (error) => error);
+        // Should fail at clone stage, not validation
+        expect(outcome?.message ?? '').not.toContain('alphanumeric characters');
       }
     });
 

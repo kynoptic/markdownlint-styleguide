@@ -128,10 +128,9 @@ describe('External validation workflow', () => {
     // Find a result with violations
     const withViolations = results.find(r => r.violations && r.violations.length > 0);
 
-    if (withViolations) {
-      expect(withViolations.violations[0]).toHaveProperty('line');
-      expect(withViolations.violations[0]).toHaveProperty('rule');
-      expect(withViolations.violations[0]).toHaveProperty('detail');
-    }
+    expect(withViolations).toBeDefined();
+    expect(withViolations.violations[0]).toHaveProperty('line');
+    expect(withViolations.violations[0]).toHaveProperty('rule');
+    expect(withViolations.violations[0]).toHaveProperty('detail');
   });
 });
