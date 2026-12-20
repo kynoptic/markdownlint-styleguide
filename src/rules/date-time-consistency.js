@@ -372,10 +372,15 @@ function dateTimeConsistency(params, onError) {
       const yearGiven = yearRaw !== undefined;
       // A date without a year takes the year of an earlier date on the same
       // line, as in "from Wednesday, January 1, 2020, to Friday, January 3".
+      // Failing that it takes defaultYear. With neither there is no year to
+      // judge against, so the date is skipped (ADR-010: report on positive evidence).
       const inheritedYear = lastDate && lastDate.yearKnown ? lastDate.year : undefined;
       const year = yearGiven
         ? Number(yearRaw)
-        : (inheritedYear ?? defaultYear ?? new Date().getFullYear());
+        : (inheritedYear ?? defaultYear);
+      if (year === null) {
+        continue;
+      }
 
       if (!month || !isValidDate(year, month, day)) {
         continue;

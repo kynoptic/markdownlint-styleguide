@@ -5,6 +5,7 @@
  * markdownlint, validating weekday/abbreviation/offset checks, DST edge
  * detection, code-context skipping, and autofix behavior.
  */
+import { jest } from '@jest/globals';
 import { lint } from 'markdownlint/promise';
 import { applyFixes } from 'markdownlint';
 import dateTimeConsistency from '../../src/rules/date-time-consistency.js';
@@ -142,14 +143,50 @@ describe('code context', () => {
   });
 });
 
-describe('default year', () => {
-  it('should assume the current year and note it when the year is omitted', async () => {
-    const year = new Date().getFullYear();
-    const actual = actualWeekday(TZ, year, 11, 15);
-    const wrong = actual === 'Monday' ? 'Tuesday' : 'Monday';
-    const errors = await run(`${wrong}, November 15 is the date.\n`);
+describe('year-less dates', () => {
+  beforeEach(() => {
+    // Pin the clock so no case depends on the day the suite runs.
+    jest.useFakeTimers().setSystemTime(new Date('2026-06-15T12:00:00Z'));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('should not report or fix a weekday for a year-less date when no year is configured', async () => {
+    // Friday, January 3 is a Friday in 2025 and a Saturday in 2026.
+    const content = 'Friday, January 3 - shipped.\n';
+    expect(await run(content)).toHaveLength(0);
+    expect(await fix(content)).toBe(content);
+  });
+
+  it('should not check a time that follows a year-less date when no year is configured', async () => {
+    const content = 'Friday, January 3 at 2:30 AM EDT - shipped.\n';
+    expect(await run(content)).toHaveLength(0);
+  });
+
+  it('should judge a year-less date against the configured default year', async () => {
+    const errors = await run('Friday, January 3 - shipped.\n', { defaultYear: 2026 });
     expect(errors).toHaveLength(1);
-    expect(errors[0].errorDetail).toMatch(new RegExp(String(year)));
+    expect(errors[0].errorDetail).toContain('January 3 2026 is a Saturday, not Friday');
+    expect(errors[0].errorDetail).toContain('assuming year 2026');
+  });
+
+  it('should not report a year-less date that matches the configured default year', async () => {
+    const errors = await run('Friday, January 3 - shipped.\n', { defaultYear: 2025 });
+    expect(errors).toHaveLength(0);
+  });
+
+  it('should take a missing year from an earlier date on the same line', async () => {
+    const errors = await run('Friday, January 3, 2025 and Friday, January 4 - shipped.\n');
+    expect(errors).toHaveLength(1);
+    expect(errors[0].errorDetail).toContain('January 4 2025 is a Saturday, not Friday');
+  });
+
+  it('should still report a wrong weekday when the year is written', async () => {
+    const errors = await run('Friday, January 3, 2026 - shipped.\n');
+    expect(errors).toHaveLength(1);
+    expect(errors[0].errorDetail).toContain('January 3 2026 is a Saturday');
   });
 });
 
