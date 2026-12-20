@@ -32,7 +32,7 @@ File-level caching is the smallest unit that stays correct: every rule reads who
 ## Consequences
 
 - Positive: repeated runs skip unchanged files, and a cache problem can only cost time, never correctness of the fallback lint.
-- Negative / risks: every lookup reads and hashes the linked files, and two runs writing at once keep only the last writer's entries, which costs a re-lint, never a wrong result.
+- Negative / risks: every lookup reads and hashes the linked files, and two runs writing at once keep only the last writer's entries, which costs a re-lint, never a wrong result. A linked file edited between DL001 reading it and the lint returning is recorded in its edited state, so that one dependent can keep a stale result until it or the target changes again. A caller that supplies its own rule under DL001's name gets uncached lints, since its reads cannot be recorded.
 - Follow-ups: none.
 
 ## References
