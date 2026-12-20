@@ -88,11 +88,11 @@ describe('Round 10 False Positives - Sentence Case Rule', () => {
       const errors = await lintWithRule(content, sentenceCaseHeading);
 
       // Should preserve "Word" when it's part of a product name
-      if (errors.length > 0 && errors[0].fixInfo) {
-        const fixed = applyFixes(content, errors);
-        // "Converter" can be lowercased, but "Word" should stay capitalized
-        expect(fixed).toMatch(/Word to Markdown/i);
-      }
+      expect(errors).toHaveLength(1);
+      expect(errors[0].fixInfo).toBeDefined();
+      const fixed = applyFixes(content, errors);
+      // "Converter" can be lowercased, but "Word" should stay capitalized
+      expect(fixed).toMatch(/Word to Markdown/i);
     });
   });
 
@@ -100,24 +100,30 @@ describe('Round 10 False Positives - Sentence Case Rule', () => {
 
     test('days of the week should remain capitalized', async () => {
       const content = '- ✅ **Network maintenance scheduled for Sunday, February 23**';
-      const errors = await lintWithRule(content, sentenceCaseHeading);
+      expect(await lintWithRule(content, sentenceCaseHeading)).toHaveLength(0);
 
-      if (errors.length > 0 && errors[0].fixInfo) {
-        const fixed = applyFixes(content, errors);
-        expect(fixed).toContain('Sunday');
-        expect(fixed).not.toContain('sunday');
-      }
+      // Title case forces a fix, which must keep the day capitalized
+      const titleCase = '- ✅ **Network Maintenance Scheduled For Sunday, February 23**';
+      const errors = await lintWithRule(titleCase, sentenceCaseHeading);
+      expect(errors).toHaveLength(1);
+      expect(errors[0].fixInfo).toBeDefined();
+      const fixed = applyFixes(titleCase, errors);
+      expect(fixed).toContain('Sunday');
+      expect(fixed).not.toContain('sunday');
     });
 
     test('month names should remain capitalized', async () => {
       const content = '- ✅ **Update scheduled for February 23**';
-      const errors = await lintWithRule(content, sentenceCaseHeading);
+      expect(await lintWithRule(content, sentenceCaseHeading)).toHaveLength(0);
 
-      if (errors.length > 0 && errors[0].fixInfo) {
-        const fixed = applyFixes(content, errors);
-        expect(fixed).toContain('February');
-        expect(fixed).not.toContain('february');
-      }
+      // Title case forces a fix, which must keep the month capitalized
+      const titleCase = '- ✅ **Update Scheduled For February 23**';
+      const errors = await lintWithRule(titleCase, sentenceCaseHeading);
+      expect(errors).toHaveLength(1);
+      expect(errors[0].fixInfo).toBeDefined();
+      const fixed = applyFixes(titleCase, errors);
+      expect(fixed).toContain('February');
+      expect(fixed).not.toContain('february');
     });
 
     test('organization names can be preserved with custom specialTerms config', async () => {
@@ -160,26 +166,26 @@ describe('Round 10 False Positives - Sentence Case Rule', () => {
       const errors = await lintWithRule(content, sentenceCaseHeading);
 
       // Should recognize "Claude Code Skills" as a proper noun phrase
-      if (errors.length > 0 && errors[0].fixInfo) {
-        const fixed = applyFixes(content, errors);
-        // "overview" should be lowercase, but "Skills" in "Claude Code Skills" should be preserved
-        expect(fixed).toContain('overview');
-      }
+      expect(errors).toHaveLength(1);
+      expect(errors[0].fixInfo).toBeDefined();
+      const fixed = applyFixes(content, errors);
+      // "overview" should be lowercase, but "Skills" in "Claude Code Skills" should be preserved
+      expect(fixed).toContain('overview');
     });
   });
 
   describe('Bold text capitalization', () => {
 
     test('should not overcapitalize words in bold text', async () => {
-      const content = '- **GitHub issue and PR templates**: Standardized templates';
+      const content = '- **GitHub Issue And PR Templates**: Standardized templates';
       const errors = await lintWithRule(content, sentenceCaseHeading);
 
       // Should not capitalize "issue" and "and" mid-phrase
-      if (errors.length > 0 && errors[0].fixInfo) {
-        const fixed = applyFixes(content, errors);
-        expect(fixed).not.toMatch(/Issue And PR/);
-        expect(fixed).not.toMatch(/Issue and PR/);
-      }
+      expect(errors).toHaveLength(1);
+      expect(errors[0].fixInfo).toBeDefined();
+      const fixed = applyFixes(content, errors);
+      expect(fixed).not.toMatch(/Issue And PR/);
+      expect(fixed).not.toMatch(/Issue and PR/);
     });
 
     test('bold text with correct casing should not be flagged', async () => {
@@ -194,9 +200,10 @@ describe('Round 10 False Positives - Sentence Case Rule', () => {
   describe('Error messages should not expose internal placeholders', () => {
 
     test('error messages should not contain __PRESERVED_N__ placeholders', async () => {
-      const content = '## Tier 1: fast tests (**p_0**)';
+      const content = '## Tier 1: Fast Tests (**p_0**)';
       const errors = await lintWithRule(content, sentenceCaseHeading);
 
+      expect(errors).toHaveLength(1);
       for (const error of errors) {
         // Check error message doesn't contain internal placeholder
         expect(error.errorDetail || '').not.toMatch(/__PRESERVED_\d+__/);
