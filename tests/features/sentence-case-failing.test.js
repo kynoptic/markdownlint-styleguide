@@ -49,6 +49,10 @@ describe("sentence-case-heading failing fixture", () => {
    * Each violation should provide an error message.
    */
   test("provides error messages for all violations", () => {
+    const flaggedLines = [...new Set(violations.map((v) => v.lineNumber))];
+    expect(flaggedLines.sort((a, b) => a - b)).toEqual(
+      [...failingLines].sort((a, b) => a - b),
+    );
     violations.forEach((v) => {
       expect(v.errorDetail).toBeTruthy();
     });

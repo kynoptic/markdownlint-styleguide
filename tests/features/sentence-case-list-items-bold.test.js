@@ -59,11 +59,10 @@ describe("sentence-case-heading list-items-bold fixture", () => {
   );
 
   test("provides error messages", () => {
-    if (violations.length === 0) {
-      console.warn("⚠️ Test skipped: No violations detected");
-      return;
-    }
-
+    const flaggedLines = [...new Set(violations.map((v) => v.lineNumber))];
+    expect(flaggedLines.sort((a, b) => a - b)).toEqual(
+      [...failingLines].sort((a, b) => a - b),
+    );
     violations.forEach((v) => {
       expect(v.errorDetail).toBeTruthy();
     });

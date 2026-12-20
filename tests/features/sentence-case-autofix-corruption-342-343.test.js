@@ -111,22 +111,17 @@ describe('issue #342 — SC001 must not report or rewrite a code identifier', ()
   });
 
   test('GIVEN every SC001 fix builder entry point WHEN a fix is produced THEN it never alters an exempt identifier', async () => {
-    const inputs = [
-      '## 🚀 useEffect setup',
-      '## Configure useEffect Support',
-      '## useEffect Setup',
-      '- **Configure useEffect**',
-      '- **useEffect Setup**',
-      '## Configure HttpClient Support',
-      '## Set user_name_id Value'
+    const cases = [
+      ['## 🚀 useEffect setup', 'useEffect'],
+      ['## Configure useEffect Support', 'useEffect'],
+      ['## useEffect Setup', 'useEffect'],
+      ['- **Configure useEffect**', 'useEffect'],
+      ['- **useEffect Setup**', 'useEffect'],
+      ['## Configure HttpClient Support', 'HttpClient'],
+      ['## Set user_name_id Value', 'user_name_id']
     ];
-    for (const input of inputs) {
-      const output = await autofix(input);
-      for (const identifier of ['useEffect', 'HttpClient', 'user_name_id']) {
-        if (input.includes(identifier)) {
-          expect(output).toContain(identifier);
-        }
-      }
+    for (const [input, identifier] of cases) {
+      expect(await autofix(input)).toContain(identifier);
     }
   });
 });

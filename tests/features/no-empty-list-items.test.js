@@ -43,6 +43,7 @@ describe("no-empty-list-items rule", () => {
 
   test("does not flag non-empty list items", () => {
     const { passingLines } = parseFixture(fixturePath);
+    expect(passingLines).toHaveLength(16);
     const errorLines = violations[fixturePath].map((v) => v.lineNumber);
     for (const line of passingLines) {
       expect(errorLines).not.toContain(line);
