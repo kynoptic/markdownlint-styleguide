@@ -226,4 +226,14 @@ describe("no-bare-url autofix around HTML and links", () => {
     const input = "Go to https://example.com/a<br>next line.\n";
     expect(await fix(input)).toBe("Go to <https://example.com/a><br>next line.\n");
   });
+
+  test("stops a bare URL at a table cell divider written directly after it", async () => {
+    const input = "| Name | Site |\n| --- | --- |\n| Docs | https://www.example.edu.| more |\n";
+    expect(await fix(input)).toBe("| Name | Site |\n| --- | --- |\n| Docs | <https://www.example.edu>.| more |\n");
+  });
+
+  test("leaves a link the parser reads inside math byte-identical", async () => {
+    const input = "At $4 the [release page](https://www.example.com/notes) says it beats the $8 tier.\n";
+    expect(await fix(input)).toBe(input);
+  });
 });

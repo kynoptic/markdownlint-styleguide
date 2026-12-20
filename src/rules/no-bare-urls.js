@@ -27,14 +27,18 @@ import { createSafeFixInfo } from './autofix-safety.js';
  * Negative lookbehinds:
  * - `(?<!<)` — skip autolinks: <https://...>
  * - `(?<!\]\()` — skip link destinations: [text](https://...)
+ * - `(?<![\w/])` — never start inside a word or a longer address, so the
+ *   `www.` of `https://www.example.com` is not matched on its own when the
+ *   parser leaves the address outside any link, as in a span it reads as math
  */
 const BARE_URL_RE =
-  /(?<!<)(?<!\]\()(?:https?:\/\/|www\.)\S+/g;
+  /(?<!<)(?<!\]\()(?<![\w/])(?:https?:\/\/|www\.)\S+/g;
 
 /**
  * Micromark token types whose text is not prose: code, HTML, links and their
  * text, autolinks, and reference definitions. A URL inside one is never bare,
- * and wrapping it would corrupt the construct.
+ * and wrapping it would corrupt the construct. A table's cell divider is
+ * listed so a URL written directly before a `|` ends at the cell.
  */
 const NON_PROSE_TOKEN_TYPES = new Set([
   'codeFenced',
@@ -45,7 +49,8 @@ const NON_PROSE_TOKEN_TYPES = new Set([
   'link',
   'image',
   'autolink',
-  'definition'
+  'definition',
+  'tableCellDivider'
 ]);
 
 /**
