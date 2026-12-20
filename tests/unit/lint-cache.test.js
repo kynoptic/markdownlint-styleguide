@@ -2,7 +2,7 @@
  * Unit tests for lint cache module
  * Tests cache storage, hashing, invalidation, and lookup logic
  */
-import { describe, test, expect, beforeEach, afterEach } from '@jest/globals';
+import { describe, test, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
@@ -338,6 +338,53 @@ describe('CacheStore', () => {
       // Should create directories and save without error
       expect(() => store.save()).not.toThrow();
       expect(fs.existsSync(path.join(deepPath, 'cache.json'))).toBe(true);
+    });
+
+    test('test_should_keep_previous_cache_when_write_fails_midway', () => {
+      const store = new CacheStore(cachePath);
+      store.load();
+      store.set('kept.md', { contentHash: 'kept', ruleVersionHash: '', configHash: '', results: [], timestamp: 0 });
+      store.save();
+
+      // Simulate a crash or a full disk: half the data lands, then the write throws.
+      const realWrite = fs.writeFileSync.bind(fs);
+      const spy = jest.spyOn(fs, 'writeFileSync').mockImplementation((file, data) => {
+        realWrite(file, String(data).slice(0, 20));
+        throw new Error('simulated write failure');
+      });
+      try {
+        store.set('lost.md', { contentHash: 'lost', ruleVersionHash: '', configHash: '', results: [], timestamp: 0 });
+        expect(() => store.save()).toThrow('simulated write failure');
+      } finally {
+        spy.mockRestore();
+      }
+
+      const reloaded = new CacheStore(cachePath);
+      reloaded.load();
+      expect(reloaded.get('kept.md')).toBeTruthy();
+      expect(fs.readdirSync(cachePath)).toEqual(['cache.json']);
+    });
+
+    test('test_should_replace_cache_file_by_rename_when_saving', () => {
+      const store = new CacheStore(cachePath);
+      store.load();
+      store.set('a.md', { contentHash: 'a', ruleVersionHash: '', configHash: '', results: [], timestamp: 0 });
+
+      const writeSpy = jest.spyOn(fs, 'writeFileSync');
+      const renameSpy = jest.spyOn(fs, 'renameSync');
+      try {
+        store.save();
+        const finalPath = path.join(cachePath, 'cache.json');
+        expect(writeSpy.mock.calls.map(([file]) => file)).not.toContain(finalPath);
+        expect(renameSpy).toHaveBeenCalledTimes(1);
+        const [from, to] = renameSpy.mock.calls[0];
+        expect(path.dirname(String(from))).toBe(cachePath);
+        expect(to).toBe(finalPath);
+      } finally {
+        writeSpy.mockRestore();
+        renameSpy.mockRestore();
+      }
+      expect(fs.readdirSync(cachePath)).toEqual(['cache.json']);
     });
   });
 

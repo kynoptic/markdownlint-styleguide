@@ -122,7 +122,16 @@ export class CacheStore {
       entries: Object.fromEntries(this._entries)
     };
 
-    fs.writeFileSync(this._cacheFilePath, JSON.stringify(data, null, 2));
+    // Write a sibling temp file, then rename it over the cache file, so a crash
+    // or a concurrent run never leaves a partly written cache behind.
+    const tempPath = `${this._cacheFilePath}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+    try {
+      fs.writeFileSync(tempPath, JSON.stringify(data, null, 2));
+      fs.renameSync(tempPath, this._cacheFilePath);
+    } catch (error) {
+      fs.rmSync(tempPath, { force: true });
+      throw error;
+    }
   }
 
   /**
