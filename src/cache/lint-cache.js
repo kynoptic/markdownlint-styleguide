@@ -109,12 +109,36 @@ export function computeRuleVersionHash(customRules, sourceFingerprint) {
 }
 
 /**
+ * Describe the current state of a linked file, for comparison with the state
+ * recorded when a cached result was computed.
+ * @param {string} filePath - Absolute path of the linked file
+ * @returns {string} `missing`, `directory`, `other`, `unreadable`, or `file:<sha256>`
+ */
+export function readDependencyState(filePath) {
+  let stats;
+  try {
+    stats = fs.statSync(filePath);
+  } catch {
+    return 'missing';
+  }
+  if (stats.isDirectory()) {
+    return 'directory';
+  }
+  if (!stats.isFile()) {
+    return 'other';
+  }
+  const hash = hashFile(filePath);
+  return hash === null ? 'unreadable' : `file:${hash}`;
+}
+
+/**
  * @typedef {Object} CacheEntry
  * @property {string} contentHash - SHA-256 of the file content
  * @property {string} ruleVersionHash - SHA-256 of the rule source files
  * @property {string} configHash - SHA-256 of the relevant config
  * @property {Array} results - Cached lint results (violations)
- * @property {string[]} dependencies - Absolute paths of files this file links to
+ * @property {Object<string, string>} dependencyStates - State of each file this file links to,
+ *   keyed by absolute path, as `readDependencyState` reported it before the lint ran
  * @property {number} timestamp - Unix timestamp when entry was created
  */
 
@@ -252,42 +276,5 @@ export class CacheStore {
       entry.ruleVersionHash === ruleVersionHash &&
       entry.configHash === configHash
     );
-  }
-
-  /**
-   * Invalidate all files that depend on a changed file.
-   * Handles transitive dependencies and circular references.
-   * @param {string} changedFile - The file that changed
-   * @returns {string[]} List of invalidated file paths
-   */
-  invalidateDependents(changedFile) {
-    const invalidated = [];
-    const visited = new Set();
-    const queue = [changedFile];
-
-    while (queue.length > 0) {
-      const current = queue.shift();
-      if (visited.has(current)) {
-        continue;
-      }
-      visited.add(current);
-
-      // Find all entries that list `current` in their dependencies
-      for (const [filePath, entry] of this._entries) {
-        if (filePath === current) {
-          continue;
-        }
-        if (entry.dependencies && entry.dependencies.includes(current)) {
-          if (!visited.has(filePath)) {
-            invalidated.push(filePath);
-            this._entries.delete(filePath);
-            // Also check transitive dependents
-            queue.push(filePath);
-          }
-        }
-      }
-    }
-
-    return invalidated;
   }
 }

@@ -11,6 +11,7 @@ import markdownIt from 'markdown-it';
 import { getVersion } from 'markdownlint';
 import { cachedLint } from '../../src/cache/cached-lint.js';
 import * as lintCache from '../../src/cache/lint-cache.js';
+import { clearCaches } from '../../src/rules/no-dead-internal-links.js';
 import rules from '../../src/index.js';
 
 // Config that enables our custom rules (default: false disables everything including custom rules)
@@ -289,6 +290,96 @@ describe('cachedLint', () => {
 
       // Should still produce results (not use stale cache)
       expect(results).toBeDefined();
+    });
+  });
+
+  describe('linked file freshness', () => {
+    let originalCwd;
+
+    /** DL001 details reported for one file. */
+    const deadLinkDetails = (results, file) => (results[file] || [])
+      .filter(violation => violation.ruleNames.includes('DL001'))
+      .map(violation => violation.errorDetail);
+
+    beforeEach(() => {
+      originalCwd = process.cwd();
+      process.chdir(projectDir);
+      fs.writeFileSync('notes.md', [
+        '# Field notes',
+        '',
+        'Read [the setup](setup.md#install-the-tools) first.',
+        ''
+      ].join('\n'));
+      fs.writeFileSync('setup.md', [
+        '# Setup',
+        '',
+        '## Install the tools',
+        '',
+        'Run the installer.',
+        ''
+      ].join('\n'));
+      clearCaches();
+    });
+
+    afterEach(() => {
+      process.chdir(originalCwd);
+      clearCaches();
+    });
+
+    const relativeOpts = (files) => ({
+      files,
+      customRules: rules,
+      config: testConfig,
+      markdownItFactory,
+      cache: { enabled: true, location: '.markdownlint-cache' }
+    });
+
+    test.each([
+      ['with the target in the run', ['notes.md', 'setup.md']],
+      ['with only the dependent in the run', ['notes.md']]
+    ])('test_should_relint_dependent_when_target_heading_renamed_%s', async (_label, files) => {
+      const run1 = await cachedLint(relativeOpts(files));
+      expect(deadLinkDetails(run1, 'notes.md')).toEqual([]);
+
+      fs.writeFileSync('setup.md', fs.readFileSync('setup.md', 'utf8')
+        .replace('## Install the tools', '## Prepare the tools'));
+      clearCaches();
+
+      const uncached = await cachedLint({ ...relativeOpts(files), cache: { enabled: false } });
+      expect(deadLinkDetails(uncached, 'notes.md')).toHaveLength(1);
+
+      clearCaches();
+      const run2 = await cachedLint(relativeOpts(files));
+      expect(deadLinkDetails(run2, 'notes.md')).toEqual(deadLinkDetails(uncached, 'notes.md'));
+    });
+
+    test('test_should_report_dead_link_when_target_deleted', async () => {
+      const run1 = await cachedLint(relativeOpts(['notes.md']));
+      expect(deadLinkDetails(run1, 'notes.md')).toEqual([]);
+
+      fs.rmSync('setup.md');
+      clearCaches();
+
+      const run2 = await cachedLint(relativeOpts(['notes.md']));
+      const details = deadLinkDetails(run2, 'notes.md');
+      expect(details).toHaveLength(1);
+      expect(details[0]).toMatch(/does not exist/);
+    });
+
+    test('test_should_serve_cached_result_when_target_unchanged', async () => {
+      await cachedLint(relativeOpts(['notes.md']));
+
+      // Plant a marker in the stored result: only a cache hit can return it.
+      const cacheFile = path.join('.markdownlint-cache', 'cache.json');
+      const data = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+      const key = path.resolve('notes.md');
+      expect(data.entries[key]).toBeDefined();
+      data.entries[key].results = [{ ruleNames: ['MARKER'] }];
+      fs.writeFileSync(cacheFile, JSON.stringify(data));
+
+      clearCaches();
+      const run2 = await cachedLint(relativeOpts(['notes.md']));
+      expect(run2['notes.md']).toEqual([{ ruleNames: ['MARKER'] }]);
     });
   });
 

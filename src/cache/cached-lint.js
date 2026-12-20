@@ -13,10 +13,11 @@ import { getVersion } from 'markdownlint';
 import { lint } from 'markdownlint/promise';
 import {
   CacheStore,
-  hashFile,
+  hashContent,
   hashConfig,
   computeRuleVersionHash,
-  computeSourceFingerprint
+  computeSourceFingerprint,
+  readDependencyState
 } from './lint-cache.js';
 import { extractDependencies } from './dependency-tracker.js';
 
@@ -40,6 +41,21 @@ function getPackageFingerprint() {
     });
   }
   return packageFingerprint;
+}
+
+/**
+ * Check that every linked file is still in the state recorded with an entry.
+ * An entry without recorded states predates this check and never matches.
+ * @param {import('./lint-cache.js').CacheEntry} entry
+ * @param {(filePath: string) => string} currentState - Current state of a linked file
+ * @returns {boolean}
+ */
+function dependenciesUnchanged(entry, currentState) {
+  const recorded = entry.dependencyStates;
+  if (!recorded || typeof recorded !== 'object') {
+    return false;
+  }
+  return Object.entries(recorded).every(([dependency, state]) => currentState(dependency) === state);
 }
 
 /**
@@ -100,41 +116,57 @@ export async function cachedLint(options) {
   }
   const configHashValue = hashConfig(config);
 
-  // Separate files into cached (hit) and uncached (miss)
+  // Linked-file states, read once per run and shared by every entry.
+  /** @type {Map<string, string>} */
+  const dependencyStates = new Map();
+  /** @param {string} dependency */
+  const currentState = (dependency) => {
+    if (!dependencyStates.has(dependency)) {
+      dependencyStates.set(dependency, readDependencyState(dependency));
+    }
+    return /** @type {string} */ (dependencyStates.get(dependency));
+  };
+
+  // Separate files into cached (hit) and uncached (miss). Entries are keyed by
+  // absolute path; results stay keyed by the path the caller passed.
   const cachedResults = {};
   const filesToLint = [];
-  const changedFiles = [];
+  /** @type {Map<string, { contentHash: string, dependencyStates: Object<string, string> }>} */
+  const pendingEntries = new Map();
 
   for (const filePath of files) {
-    const contentHashValue = hashFile(filePath);
-    if (contentHashValue === null) {
+    const absolutePath = path.resolve(filePath);
+    let content;
+    try {
+      content = fs.readFileSync(filePath, 'utf8');
+    } catch {
       // File cannot be read — let markdownlint handle the error
       filesToLint.push(filePath);
       continue;
     }
+    const contentHashValue = hashContent(content);
+    const entry = store.get(absolutePath);
 
-    if (store.isValid(filePath, contentHashValue, ruleVersionHash, configHashValue)) {
+    if (
+      entry &&
+      store.isValid(absolutePath, contentHashValue, ruleVersionHash, configHashValue) &&
+      dependenciesUnchanged(entry, currentState)
+    ) {
       // Cache hit — use stored results
-      cachedResults[filePath] = store.get(filePath).results;
-    } else {
-      // Cache miss — needs linting
-      filesToLint.push(filePath);
-      changedFiles.push(filePath);
+      cachedResults[filePath] = entry.results;
+      continue;
     }
-  }
 
-  // Invalidate dependents of changed files
-  for (const changedFile of changedFiles) {
-    const invalidated = store.invalidateDependents(changedFile);
-    for (const inv of invalidated) {
-      // If the invalidated file was in our cached results, move it to lint queue
-      if (cachedResults[inv] !== undefined) {
-        delete cachedResults[inv];
-        if (!filesToLint.includes(inv)) {
-          filesToLint.push(inv);
-        }
-      }
+    // Cache miss — needs linting. Record the linked files' states now, before
+    // the lint reads them, so a change made during the lint shows up as a
+    // mismatch on the next run rather than hiding behind a fresh-looking entry.
+    filesToLint.push(filePath);
+    /** @type {Object<string, string>} */
+    const states = {};
+    for (const dependency of extractDependencies(content, absolutePath)) {
+      states[dependency] = currentState(dependency);
     }
+    pendingEntries.set(filePath, { contentHash: contentHashValue, dependencyStates: states });
   }
 
   // Lint uncached files
@@ -148,28 +180,14 @@ export async function cachedLint(options) {
     }
   }
 
-  // Update cache with fresh results
-  for (const filePath of filesToLint) {
-    const contentHashValue = hashFile(filePath);
-    if (contentHashValue === null) {
-      continue;
-    }
-
-    // Extract dependencies for cross-file invalidation
-    let dependencies = [];
-    try {
-      const content = fs.readFileSync(filePath, 'utf8');
-      dependencies = extractDependencies(content, filePath);
-    } catch {
-      // Can't read file for dependency extraction — skip
-    }
-
-    store.set(filePath, {
-      contentHash: contentHashValue,
+  // Update cache with fresh results, using the hashes read before the lint
+  for (const [filePath, pending] of pendingEntries) {
+    store.set(path.resolve(filePath), {
+      contentHash: pending.contentHash,
       ruleVersionHash,
       configHash: configHashValue,
       results: freshResults[filePath] || [],
-      dependencies,
+      dependencyStates: pending.dependencyStates,
       timestamp: Date.now()
     });
   }
