@@ -157,6 +157,31 @@ describe('init.cjs', () => {
       expect(result.stderr).toContain('--preset');
       expect(result.stdout).not.toContain('setup wizard');
     });
+
+    it('should create the named preset when the preset is joined with an equals sign', () => {
+      const result = runInit(['--preset=basic', '--cli']);
+
+      expect(result.status).toBe(0);
+      const content = fs.readFileSync(path.join(tempDir, '.markdownlint-cli2.jsonc'), 'utf8');
+      expect(parseJsonc(content).config.extends).toBe('markdownlint-styleguide/basic-markdownlint.jsonc');
+    });
+
+    it('should exit 1 and list the valid presets when an equals-joined preset is unknown', () => {
+      const result = runInit(['--preset=nope']);
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('nope');
+      expect(result.stderr).toContain('recommended');
+      expect(result.stdout).not.toContain('setup wizard');
+    });
+
+    it('should exit 1 when the equals-joined preset is empty', () => {
+      const result = runInit(['--preset=']);
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('--preset');
+      expect(result.stdout).not.toContain('setup wizard');
+    });
   });
 
   describe('dry-run mode', () => {

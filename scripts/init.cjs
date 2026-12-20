@@ -41,11 +41,18 @@ function parseArgs() {
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    if (arg === '--preset') {
-      if (i + 1 >= args.length) {
-        throw new Error(`--preset requires a value (${PRESETS.join(', ')})`);
+    if (arg === '--preset' || arg.startsWith('--preset=')) {
+      if (arg === '--preset') {
+        if (i + 1 >= args.length) {
+          throw new Error(`--preset requires a value (${PRESETS.join(', ')})`);
+        }
+        opts.preset = args[++i];
+      } else {
+        opts.preset = arg.slice('--preset='.length);
+        if (!opts.preset) {
+          throw new Error(`--preset requires a value (${PRESETS.join(', ')})`);
+        }
       }
-      opts.preset = args[++i];
       if (!PRESETS.includes(opts.preset)) {
         throw new Error(`Invalid preset "${opts.preset}". Valid presets: ${PRESETS.join(', ')}`);
       }
