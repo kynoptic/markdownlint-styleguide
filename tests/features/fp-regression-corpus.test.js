@@ -220,6 +220,7 @@ const cases = [
   ['BCE001 model name with a version', backtickCodeElements, 'The reviewer runs on Model-7.2 at high effort.', 'Edit config-7.2.json before the run.'],
   ['BCE001 version number', backtickCodeElements, 'The index was read at release v3.4 last week.', 'Open release-notes.md before the run.'],
   ['BCE001 brand names in mixed case', backtickCodeElements, 'Models from xAI and pages using reCAPTCHA load slowly on iPhones and iPads.', 'Set the userName variable in getUserData() first.'],
+  ['BCE001 product name with an e- or i- prefix', backtickCodeElements, 'Staff sign in through the eLedger portal or the iTicket kiosk.', 'Call useState before the first render.'],
   ['BCE001 product name joined to a version', backtickCodeElements, '| Client | Mode |\n| --- | --- |\n| Mail app iOS13 | dark |', '| Client | Mode |\n| --- | --- |\n| Run npm install | dark |'],
   ['BCE001 import followed by an English word', backtickCodeElements, 'An inline import would load the whole file, and the import does nothing else.', 'Add import os at the top of the script.'],
   ['BCE001 footnote number after a period', backtickCodeElements, 'It fails in older desktop clients.4 Most teams test early.', 'It fails when clients.json is missing.'],

@@ -439,6 +439,14 @@ function backtickCodeElements(params, onError) {
           continue;
         }
 
+        // Skip product-style names made of an e- or i- prefix and one capitalized
+        // word ("eLedger", "iTicket"), the convention behind eBay and iCloud.
+        // Other single-letter prefixes ("xCoordinate") still read as code, and
+        // Hungarian-style "iCount" is an accepted false negative (ADR-010).
+        if (/^[ei][A-Z][a-z]{2,}$/.test(fullMatch)) {
+          continue;
+        }
+
         // Skip Mc/Mac surname patterns (McDonald, MacArthur, etc.)
         if (mcMacNamePattern.test(fullMatch)) {
           continue;
