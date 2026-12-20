@@ -144,6 +144,15 @@ describe('autofixSafety option', () => {
       ]);
     });
 
+    test('test_should_list_each_withheld_heading_once_when_the_same_file_is_linted_again', async () => {
+      await lintWith(BELOW_DEFAULT, 'sentence-case-heading', true);
+      await lintWith(BELOW_DEFAULT, 'sentence-case-heading', true);
+
+      expect(getNeedsReviewReporter().items).toEqual([
+        expect.objectContaining({ rule: 'sentence-case', file: 'doc.md', line: 1, original: 'API For Go Developers' })
+      ]);
+    });
+
     test('test_should_apply_low_score_fix_when_safety_disabled', async () => {
       const violations = await lintWith(BELOW_DEFAULT, 'sentence-case-heading', { autofixSafety: { enabled: false } });
 

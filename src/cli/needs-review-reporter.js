@@ -54,13 +54,21 @@ export class NeedsReviewReporter {
     };
     /** @type {NeedsReviewItem[]} */
     this.items = [];
+    /** @type {Set<string>} Keys of the items held, so a repeated finding is added once */
+    this.itemKeys = new Set();
   }
 
   /**
-   * Add a needs-review item to the reporter.
+   * Add a needs-review item to the reporter. An editor or watch process re-lints
+   * the same file, so an item matching one already held is not added again.
    * @param {NeedsReviewItem} item - Item to add
    */
   addItem(item) {
+    const key = JSON.stringify([item.rule, item.file, item.line, item.original]);
+    if (this.itemKeys.has(key)) {
+      return;
+    }
+    this.itemKeys.add(key);
     this.items.push(item);
   }
 
@@ -128,6 +136,7 @@ export class NeedsReviewReporter {
    */
   clear() {
     this.items = [];
+    this.itemKeys.clear();
   }
 }
 
