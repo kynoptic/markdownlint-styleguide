@@ -14,23 +14,23 @@ Consumers use one of three shareable presets (`basic`, `recommended`, `strict`),
 
 ## Presets and templates
 
-Three root configs (`*-config.jsonc`) serve as shareable presets that consumers extend. All share list style opinions (`MD004: dash`, `MD013: false`, `MD029: one`) but differ in which custom rules are enabled and how many standard rules are relaxed. See `docs/configuration.md` for the full comparison.
+Three flat configs (`*-markdownlint.jsonc`) are the shareable presets consumers extend through `config.extends`. Each has a `*-config.jsonc` twin holding the same rules nested under `config`, a shape `extends` does not read. All share list style opinions (`MD004: dash`, `MD013: false`, `MD029: one`) but differ in which custom rules are enabled and how many standard rules are relaxed. See `docs/configuration.md` for the full comparison.
 
-Copy-paste templates in `templates/` mirror each preset for two environments: `markdownlint-cli2` (CLI) and VS Code settings (a different config shape). Use templates when tooling does not support `extends`.
+Templates in `templates/` start a consumer repo in two environments. The `markdownlint-cli2` templates extend the flat preset; the VS Code settings templates carry the preset's rules in the settings shape, and a unit test keeps each identical to its preset.
 
 ## Testing approach
 
-Four test layers validate behavior at different granularities:
+Each test layer validates behavior at a different granularity:
 
 - **Unit tests** (`tests/unit/`) verify isolated components with synthetic inputs, giving rapid feedback and precise failure diagnosis
-- **Integration tests** (`tests/features/`) validate end-to-end rule behavior with realistic documents
-- **Performance tests** (`tests/performance/`) enforce latency and memory thresholds
-- **External repository tests** (`tests/integration/external/`) validate rules against curated real-world projects
+- **Feature tests** (`tests/features/`) validate end-to-end rule behavior with realistic documents
+- **Integration tests** (`tests/integration/`) cover rule combinations, ESM loading, `mdsg init` output, and external validation, including the curated-repository suite that runs only with `npm run test:integration:external`
+- **Performance tests** (`tests/performance/`) enforce latency and memory thresholds; `npm test` excludes them, and `npm run test:performance` runs them
 
 Tests run directly against native ESM in `src/` using Jest's experimental ESM support.
 
 > [!NOTE]
-> Unit and integration tests intentionally overlap. Unit tests pinpoint failures quickly; integration tests catch unexpected interactions and confirm real-world compatibility.
+> Unit and feature tests intentionally overlap. Unit tests pinpoint failures quickly; feature tests catch unexpected interactions and confirm real-world compatibility.
 
 ## Module architecture
 

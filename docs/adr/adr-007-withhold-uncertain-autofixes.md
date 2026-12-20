@@ -32,7 +32,7 @@ Declining cannot damage a file; the worst outcome is a warning the author fixes 
 
 - *Repair the candidate*: keeps more fixes, but each repair is a second rewrite with its own failure modes, and it depends on a second derivation of what is protected.
 - *Exempt the warning instead*: a cross-line quote exemption for NLA001, or exempting every built-in and configured term from SC001's acronym protection. It hides real violations; the SC001 version reopened acronym lowercasing on 313 consumer lines.
-- *Lower the fix's confidence tier*: the tiers from ADR-001 act on a score that cannot see token-level damage.
+- *Lower the fix's confidence tier*: the tiers act on ADR-001's confidence score, which cannot see token-level damage.
 
 ## Consequences
 

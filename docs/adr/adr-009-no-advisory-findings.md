@@ -35,4 +35,4 @@ A warning that cannot be satisfied without making the text worse trains authors 
 
 ## References
 
-- ADR-001: Autofix safety strategy, which defines the confidence tiers and the needs-review report
+- ADR-001: Autofix safety strategy, which defines the confidence score; the auto-fix, needs-review, and skip tiers built on it are set by `THREE_TIER_THRESHOLDS` in `src/rules/autofix-safety.js`

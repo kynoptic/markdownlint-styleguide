@@ -43,7 +43,7 @@ DEBUG=markdownlint-styleguide* npm test
 
 ## Testing strategy
 
-The project uses multi-layered testing to balance fast feedback with thorough validation. All tests run on Node.js `>=24.16.0` (see `.nvmrc`).
+The project uses multi-layered testing to balance fast feedback with thorough validation. All tests run on Node.js `>=24.16.0`, the `engines` floor in `package.json`; `.mise.toml` pins the toolchain's major version.
 
 ### 🔬 Unit tests (`tests/unit/` and `src/rules/*.test.js`)
 
@@ -136,10 +136,10 @@ npm run test:performance:gc
 
 - `rule-performance.test.js` - Rule execution benchmarks for all custom rules
 - `autofix-safety.test.js` - Autofix safety classifier performance benchmarks
+- `incremental-linting.test.js` - Incremental lint cache benchmarks
+- `shared-utils-performance.test.js` - Code block, inline code, and memory benchmarks for the shared utilities
 
 ## Test quality principles
-
-Follow the global testing guidelines from `CLAUDE.md`:
 
 ### Write behavioral tests
 
@@ -300,4 +300,3 @@ To consolidate, create `tests/features/false-positive-consolidated-<theme>.test.
 ## Notes
 
 - Tests `import` ESM from `src/` directly via `babel-jest`; no build step required.
-- The distribution `.markdownlint-rules/` is only used by consumers of the published package or the shareable preset.

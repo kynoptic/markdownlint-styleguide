@@ -1,6 +1,6 @@
 # Configuration and presets
 
-Getting started (most users)
+## Getting started
 
 ```jsonc
 {
@@ -9,7 +9,7 @@ Getting started (most users)
 }
 ```
 
-Presets
+## Presets
 
 All three presets share a common set of standard markdownlint opinions:
 
@@ -23,7 +23,7 @@ Presets differ in custom rule coverage and standard rule relaxations:
 
 | | Basic | Recommended | Strict |
 |---|---|---|---|
-| Custom rules | 2 (sentence-case, backticks) | All 7 | All 7 |
+| Custom rules | 2 (sentence-case, backticks) | All | All |
 | `MD041` first-line-h1 | off | off | **on** |
 | `MD024` duplicate heading | on | off | on |
 | `MD036` emphasis as heading | on | off | on |
@@ -38,7 +38,7 @@ Each preset ships in two forms with identical rules:
 - `<level>-markdownlint.jsonc` holds the rules flat, the form markdownlint's `extends` reads. Point `config.extends` at this file.
 - `<level>-config.jsonc` holds the same rules in the `.markdownlint-cli2.jsonc` layout, nested under a `config` key. `extends` does not read that key, so a config that extends this file runs markdownlint's default rules instead of the preset.
 
-Example
+### Extend the recommended preset
 
 ```jsonc
 {
@@ -47,7 +47,7 @@ Example
 }
 ```
 
-Templates
+## Templates
 
 Bootstrap starters in `templates/` for new consumer repos:
 
@@ -86,12 +86,12 @@ When the preset is updated upstream, every consumer automatically inherits the n
 }
 ```
 
-Visual: Configuration flow
+## Configuration flow
 
 ```mermaid
 flowchart TD
   A[Your config<br/>extends preset] --> B[Preset file]
-  B --> C[customRules list<br/>compiled .cjs]
+  B --> C[customRules<br/>rules from src/]
   C --> D[markdownlint engine]
   D --> E[Rules run on Markdown]
   E --> F{Violations?}

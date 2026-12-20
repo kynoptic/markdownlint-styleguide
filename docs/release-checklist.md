@@ -6,7 +6,7 @@ Checklist for releasing markdownlint-styleguide versions, aligned with semantic 
 
 ### Code quality gates
 
-- [ ] **Complete validation**: `npm run validate` (runs lint, build, and tests)
+- [ ] **Complete validation**: `npm run validate` (runs lint and tests)
 - [ ] **Performance tests pass**: `npm run test:performance`
 - [ ] **Integration tests pass**: `npm run test:integration`
 - [ ] **External validation passes** (optional): `npm run test:integration:external`
@@ -49,6 +49,7 @@ Follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) strictly. Anal
 - [ ] **Verify `package.json` metadata**: description, keywords, repository
 - [ ] **Check dependencies** for currency and security
 - [ ] **Validate `package.json`** with `npm pack --dry-run`
+- [ ] **Update the starter template pin**: set the `markdownlint-styleguide` tag in `templates/package.json` to the new version; a unit test fails until the two match
 
 ## Documentation updates
 
@@ -76,15 +77,8 @@ Follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) strictly. Anal
 
 - [ ] **Commit all changes**: `git add -A && git commit`
 - [ ] **Create release tag**: `git tag -a v1.x.y -m "Release v1.x.y"`
-- [ ] **Push changes**: `git push origin main`
-- [ ] **Push tags**: `git push origin --tags`
-
-### npm Publishing
-
-- [ ] **Verify `npm authentication`**: `npm whoami`
-- [ ] **Dry run publish**: `npm publish --dry-run`
-- [ ] **Publish package**: `npm publish`
-- [ ] **Verify publication**: `npm view markdownlint-styleguide@latest`
+- [ ] **Push changes**: `git push github main`
+- [ ] **Push the tag**: `git push github v1.x.y`
 
 ### GitHub release
 
@@ -95,27 +89,19 @@ Follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) strictly. Anal
 
 ## Post-release validation
 
-- [ ] **Install from npm**: `npm install -g markdownlint-styleguide@latest`
+- [ ] **Install from the tag** in a scratch project: `npm install --save-dev github:kynoptic/markdownlint-styleguide#v1.x.y`
 - [ ] **Test basic functionality** on sample Markdown files
 - [ ] **Verify documentation links** resolve correctly
-- [ ] **Check `npm package` page** for correct metadata
 - [ ] **Monitor for issues** during the first 24 hours
 
 ## Rollback procedures
 
 If a critical issue surfaces:
 
-### Immediate response
-
-- [ ] **Deprecate problematic version**: `npm deprecate markdownlint-styleguide@x.y.z "Critical issue - use x.y.w instead"`
-- [ ] **Prepare hotfix** if feasible
+- [ ] **Release a hotfix tag** with the fix rather than changing the broken one
+- [ ] **Never move or delete a published tag**: consumer lockfiles pin the commit a tag pointed to, so a moved tag breaks their `npm ci`
 - [ ] **Notify users** via GitHub issues and release notes
-
-### For breaking issues
-
-- [ ] **Unpublish if <72 hours**: `npm unpublish markdownlint-styleguide@x.y.z`
-- [ ] **Release hotfix version** with fix
-- [ ] **Add migration notes** to documentation
+- [ ] **Add migration notes** to documentation for a breaking fix
 
 ## Agent workflow integration
 
@@ -127,13 +113,13 @@ Both humans and AI agents use this checklist:
 - [ ] **Use atomic release workflow**: commit changelog and version bump together
 - [ ] **Validate semantic versioning** against evidence
 - [ ] **Generate changelog entries** from conventional commits
-- [ ] **Run dry-run validation** before publishing
+- [ ] **Run dry-run validation** before tagging
 
 ### Human oversight
 
 - [ ] **Review AI-generated changelog** for accuracy
 - [ ] **Verify version increment** matches actual changes
-- [ ] **Approve final publish** step
+- [ ] **Approve the tag push**
 - [ ] **Monitor post-release** metrics and feedback
 
 ## Maintenance notes
