@@ -212,22 +212,10 @@ Tune each rule with its own `autofixSafety` object. A setting left out keeps its
 
 ### Safe and unsafe words
 
-Both lists nudge the confidence score that picks a fix's tier:
-boosting pushes a fix toward auto-apply, penalizing demotes it toward review.
-Each matches the text the fix changes by exact, case-insensitive string (not
-substring), and a word may not appear in both lists. That text is the flagged
-token for BCE001, the URL for BU001, and `&` for NLA001; for SC001 it is the
-whole heading or bold label, so a single word matches only a one-word heading.
-Configured `safeWords`, `unsafeWords`, `alwaysReview`, and `neverFlag` lists
-add to the built-in lists rather than replacing them; the scalar settings
-replace their defaults.
+Both lists nudge the confidence score that picks a fix's tier: boosting pushes a fix toward auto-apply, penalizing demotes it toward review. Each matches the text the fix changes by exact, case-insensitive string (not substring), and a word may not appear in both lists. That text is the flagged token for BCE001, the URL for BU001, and `&` for NLA001; for SC001 it is the whole heading or bold label, so a single word matches only a one-word heading. Configured `safeWords`, `unsafeWords`, `alwaysReview`, and `neverFlag` lists add to the built-in lists rather than replacing them; the scalar settings replace their defaults.
 
-- `safeWords` (+0.3): the term is unambiguously code, so apply the fix
-  automatically — e.g. tool names like `webpack`.
-- `unsafeWords` (-0.5): the term is a homograph that is often ordinary prose
-  (`spring`, `rust`, `swift`), so route the fix to needs-review instead of
-  guessing. This tilts toward caution; it does not veto the fix. To suppress or
-  always-review a term outright, use `neverFlag` or `alwaysReview` below.
+- `safeWords` (+0.3): the term is unambiguously code, so apply the fix automatically — e.g. tool names like `webpack`.
+- `unsafeWords` (-0.5): the term is a homograph that is often ordinary prose (`spring`, `rust`, `swift`), so route the fix to needs-review instead of guessing. This tilts toward caution; it does not veto the fix. To suppress or always-review a term outright, use `neverFlag` or `alwaysReview` below.
 
 ```jsonc
 {

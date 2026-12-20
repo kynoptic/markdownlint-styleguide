@@ -104,7 +104,7 @@ const fixInfo = createSafeFixInfo(
   "backtick",
   text,
   `\`${text}\``,
-  { line },
+  { line, file: params.name, lineNumber },
 );
 ```
 
