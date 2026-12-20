@@ -151,6 +151,7 @@ describe('FP regression corpus - no-dead-internal-links (DL001)', () => {
 
     beforeAll(() => {
       dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl001-destinations-'));
+      fs.mkdirSync(path.join(dir, '.git'));
       fs.mkdirSync(path.join(dir, 'docs'));
       fs.writeFileSync(path.join(dir, 'docs', 'guide.md'), '# Guide\n\n## Setup\n');
       fs.writeFileSync(path.join(dir, 'docs', 'a(1).md'), '# Copy\n');
@@ -165,12 +166,13 @@ describe('FP regression corpus - no-dead-internal-links (DL001)', () => {
      * Lint content as if it lived in the temporary folder, so relative
      * destinations resolve against the files created above.
      * @param {string} content - Markdown content to lint.
+     * @param {object|boolean} [config] - Rule configuration.
      * @returns {Promise<string[]>} Error details for the content.
      */
-    async function lintInDir(content) {
+    async function lintInDir(content, config = true) {
       const result = await lint({
         strings: { [source]: content },
-        config: { default: false, 'no-dead-internal-links': true },
+        config: { default: false, 'no-dead-internal-links': config },
         customRules: [noDeadInternalLinks]
       });
       return (result[source] || []).map((e) => e.errorDetail);
@@ -191,6 +193,17 @@ describe('FP regression corpus - no-dead-internal-links (DL001)', () => {
 
       test('should still report the same-class true positive', async () => {
         expect(await lintInDir(truePositive)).toEqual([detail]);
+      });
+    });
+
+    describe('a path starting with / under linkBase root', () => {
+      test('should not report the false-positive fixture', async () => {
+        expect(await lintInDir('[x](/docs/guide.md)', { linkBase: 'root' })).toEqual([]);
+      });
+
+      test('should still report the same-class true positive', async () => {
+        expect(await lintInDir('[x](/docs/missing.md)', { linkBase: 'root' }))
+          .toEqual(['Link target "/docs/missing.md" does not exist']);
       });
     });
   });

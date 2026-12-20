@@ -485,10 +485,11 @@ function noDeadInternalLinks(params, onError) {
         continue;
       }
 
-      // Resolve the relative path. Under linkBase "root", non-absolute links
-      // resolve from the repo root; otherwise from the current file's dir.
-      const resolvedPath = linkBaseDir && !path.isAbsolute(filePath)
-        ? path.resolve(linkBaseDir, filePath)
+      // Resolve the relative path. Under linkBase "root", links resolve from
+      // the repo root, and a leading "/" means that root, as GitHub reads it;
+      // otherwise from the current file's dir.
+      const resolvedPath = linkBaseDir
+        ? path.resolve(linkBaseDir, filePath.replace(/^\/+/, ''))
         : resolvePath(currentFile, filePath);
       
       // Check if it's a directory link (ends with /)
