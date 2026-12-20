@@ -5,14 +5,19 @@
     "markdownlint-styleguide"
   ],
 
-  // Configure which markdownlint rules are enabled
-  // Basic preset: Only essential formatting rules (sentence case and backticks)
+  // Same rules as basic-markdownlint.jsonc, in the VS Code settings shape
   "markdownlint.config": {
-    // Enforce unordered list style - use dashes (-) for consistency
-    "MD004": { "style": "dash" },
+    // Enable all standard markdownlint rules by default
+    "default": true,
 
     // Disable line length limit - teams often have varying preferences
     "MD013": false,
+
+    // Don't require the first line to be a top-level heading
+    "MD041": false,
+
+    // Enforce unordered list style - use dashes (-) for consistency
+    "MD004": { "style": "dash" },
 
     // Enforce all-ones list numbering (easy to reorder)
     "MD029": { "style": "one" },
@@ -25,16 +30,12 @@
     // Helps distinguish code from regular text (e.g., `npm install` not npm install)
     "backtick-code-elements": true,
 
-    // Bare URL detection disabled in basic preset
-    // Enable in recommended or strict presets if needed
+    // The remaining custom rules stay off; "default": true would otherwise enable them.
+    // Opt in via the recommended or strict presets.
     "no-bare-url": false,
-
-    // Internal link validation disabled in basic preset
-    // Enable in recommended or strict presets for larger documentation projects
     "no-dead-internal-links": false,
-
-    // Ampersand replacement disabled in basic preset
-    // Enable in recommended or strict presets for style consistency
-    "no-literal-ampersand": false
+    "no-literal-ampersand": false,
+    "no-empty-list-items": false,
+    "date-time-consistency": false
   }
 }

@@ -16,7 +16,12 @@
     "sentence-case-heading": true,
     "backtick-code-elements": true,
 
-    // Off by default; opt in via recommended/strict presets
+    // The remaining custom rules stay off; "default": true would otherwise enable them.
+    // Opt in via the recommended or strict presets.
+    "no-bare-url": false,
+    "no-dead-internal-links": false,
+    "no-literal-ampersand": false,
+    "no-empty-list-items": false,
     "date-time-consistency": false
   }
 }

@@ -4,6 +4,10 @@ User-facing changes — new capabilities, behavior changes, fixes that affected 
 
 ## [Unreleased]
 
+### Fixed
+
+- **The basic preset runs only its two custom rules.** It switches off the bare-URL, dead-link, ampersand, and empty-list-item rules that `"default": true` had been turning on, and the VS Code templates now carry exactly their preset's rules.
+
 ## [4.1.4] - 2026-11-30
 
 Fewer false positives in all five custom rules on real documents.

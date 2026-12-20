@@ -1,40 +1,88 @@
 {
   // Load the markdownlint-styleguide custom rules package
-  // This enables all five custom rules in the VS Code markdownlint extension
+  // This enables every custom rule in the VS Code markdownlint extension
   "markdownlint.customRules": [
     "markdownlint-styleguide"
   ],
 
-  // Configure which markdownlint rules are enabled
-  // Each rule can be set to true (enabled), false (disabled), or an object with options
+  // Same rules as recommended-markdownlint.jsonc, in the VS Code settings shape
   "markdownlint.config": {
-    // Enforce unordered list style - use dashes (-) for consistency
-    "MD004": { "style": "dash" },
+    // Enable all standard markdownlint rules by default
+    "default": true,
 
     // Disable line length limit - teams often have varying preferences
     "MD013": false,
 
+    // Allow repeated heading text (common in changelogs and per-section "Examples")
+    "MD024": false,
+
+    // Don't require the first line to be a top-level heading
+    "MD041": false,
+
     // Enforce all-ones list numbering (easy to reorder)
     "MD029": { "style": "one" },
 
+    // Enforce unordered list style - use dashes (-) for consistency
+    "MD004": { "style": "dash" },
+
+    // Allow bold or italic lines that read like headings
+    "MD036": false,
+
+    // Use compact table pipes
+    "MD060": { "style": "compact" },
+
     // Enforce sentence case in ATX headings (e.g., "## Getting started" not "## Getting Started")
-    // Preserves acronyms, proper nouns, and technical terms automatically
-    "sentence-case-heading": true,
+    "sentence-case-heading": {
+      // Terms that MUST be uppercase
+      "acronyms": [
+        // Common acronyms
+        "LLM",
+        "NAS",
+        "PDF",
+        "UX",
+        // Emphasis terms
+        "NOTE"
+      ],
+      // Terms whose capitalized form is merely allowed
+      "properNouns": [
+        // Major platforms
+        "Google Drive",
+        "Google Workspace",
+        "iCloud",
+        "Windows",
+        // Apple products
+        "Apple Music",
+        "Apple Photos",
+        "MacBook",
+        "MacBook Air",
+        // GitHub products
+        "GitHub Codespaces"
+      ]
+    },
 
     // Require backticks around code elements, commands, file paths, and directories
     // Helps distinguish code from regular text (e.g., `npm install` not npm install)
     "backtick-code-elements": true,
 
     // Prevent bare URLs and require proper markdown link formatting
-    // Use [text](url) instead of just pasting URLs
     "no-bare-url": true,
 
     // Validate internal links to files and anchors exist
-    // Catches broken links to local files and heading anchors
     "no-dead-internal-links": true,
 
     // Replace literal ampersands (&) with "and" in prose
-    // Improves readability (e.g., "cats and dogs" not "cats & dogs")
-    "no-literal-ampersand": true
+    "no-literal-ampersand": true,
+
+    // Report list items with nothing after the marker
+    "no-empty-list-items": true,
+
+    // Check weekdays, EST/EDT, and UTC offsets against the numbered date
+    "date-time-consistency": {
+      // Numbered dates are authoritative; weekdays, EST/EDT, and UTC offsets
+      // are validated and fixed against this IANA zone. Override `timezone` in
+      // the extending repo's own config to validate against a different zone.
+      "timezone": "America/New_York",
+      "defaultYear": null
+    }
   }
 }

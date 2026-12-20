@@ -1,12 +1,11 @@
 {
   // Load the markdownlint-styleguide custom rules package
-  // This enables all five custom rules in the VS Code markdownlint extension
+  // This enables every custom rule in the VS Code markdownlint extension
   "markdownlint.customRules": [
     "markdownlint-styleguide"
   ],
 
-  // Configure which markdownlint rules are enabled
-  // Strict preset: All rules enabled with opinionated defaults
+  // Same rules as strict-markdownlint.jsonc, in the VS Code settings shape
   "markdownlint.config": {
     // Enable all standard markdownlint rules by default
     "default": true,
@@ -14,11 +13,11 @@
     // Disable line length limit (MD013) - teams often have varying preferences
     "MD013": false,
 
-    // Enforce all-ones list numbering (easy to reorder)
-    "MD029": { "style": "one" },
-
     // Enforce unordered list style - use dashes (-) for consistency
     "MD004": { "style": "dash" },
+
+    // Enforce all-ones list numbering (easy to reorder)
+    "MD029": { "style": "one" },
 
     // === Custom markdownlint-styleguide rules ===
 
@@ -31,15 +30,21 @@
     "backtick-code-elements": true,
 
     // Prevent bare URLs and require proper markdown link formatting
-    // Use [text](url) instead of just pasting URLs
     "no-bare-url": true,
 
     // Validate internal links to files and anchors exist
-    // Catches broken links to local files and heading anchors
     "no-dead-internal-links": true,
 
     // Replace literal ampersands (&) with "and" in prose
-    // Improves readability (e.g., "cats and dogs" not "cats & dogs")
-    "no-literal-ampersand": true
+    "no-literal-ampersand": true,
+
+    // Report list items with nothing after the marker
+    "no-empty-list-items": true,
+
+    // Check weekdays, EST/EDT, and UTC offsets against the numbered date
+    "date-time-consistency": {
+      "timezone": "America/New_York",
+      "defaultYear": null
+    }
   }
 }
