@@ -2,6 +2,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { describe, test, expect, beforeAll } from "@jest/globals";
 import { lint } from "markdownlint/promise";
+import { applyFixes } from "markdownlint";
 import noBareUrls from "../../src/rules/no-bare-urls.js";
 import { parseFixture } from "../utils/fixture.js";
 
@@ -174,9 +175,46 @@ describe("no-bare-urls-trap rule", () => {
         originalLine.substring(0, fix.editColumn - 1) +
         fix.insertText +
         originalLine.substring(fix.editColumn - 1 + fix.deleteCount);
-        
+
       expect(fixedLine).toContain('<');
       expect(fixedLine).toContain('>');
     }
+  });
+});
+
+describe("no-bare-url autofix around HTML and links", () => {
+  /**
+   * Lint a string with BU001 alone and apply every fix it offers.
+   * @param {string} input - Markdown source.
+   * @returns {Promise<string>} The source after `applyFixes`.
+   */
+  async function fix(input) {
+    const results = await lint({
+      strings: { "test.md": input },
+      customRules: [noBareUrls],
+      config: { default: false, "no-bare-url": true },
+    });
+    return applyFixes(input, results["test.md"]);
+  }
+
+  test.each([
+    ["an anchor tag in a paragraph", 'Text <a href="https://example.com/docs">Docs</a> more.\n'],
+    ["an anchor tag alone on a line", '<a href="https://example.com/docs">Docs</a>\n'],
+    ["an image tag block", '<img src="https://example.com/logo.png">\n'],
+    ["an HTML block with nested tags", '<p align="center">\n  <a href="https://example.com/docs"><img src="https://example.com/logo.png"></a>\n  Mirror: https://example.com/mirror\n</p>\n'],
+    ["a URL inside link text", "See [the docs at https://example.com/a for info](https://example.com/a) today.\n"],
+    ["a code span that wraps lines", "Run `curl\nhttps://example.com/x` now.\n"],
+  ])("leaves %s byte-identical", async (_label, input) => {
+    expect(await fix(input)).toBe(input);
+  });
+
+  test("wraps only the bare URL on a line that also holds an HTML attribute", async () => {
+    const input = 'See https://example.com/a or <a href="https://example.com/b">B</a>.\n';
+    expect(await fix(input)).toBe('See <https://example.com/a> or <a href="https://example.com/b">B</a>.\n');
+  });
+
+  test("stops a bare URL at an HTML tag written directly after it", async () => {
+    const input = "Go to https://example.com/a<br>next line.\n";
+    expect(await fix(input)).toBe("Go to <https://example.com/a><br>next line.\n");
   });
 });

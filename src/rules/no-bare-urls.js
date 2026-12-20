@@ -10,7 +10,6 @@ import {
   createMarkdownlintLogger
 } from './config-validation.js';
 import { createSafeFixInfo } from './autofix-safety.js';
-import { buildLineContext } from './shared-context.js';
 
 /**
  * @typedef {import("markdownlint").Rule} Rule
@@ -33,22 +32,50 @@ const BARE_URL_RE =
   /(?<!<)(?<!\]\()(?:https?:\/\/|www\.)\S+/g;
 
 /**
- * Detect autolink ranges `<url>` on a line.
- *
- * Autolinks look like `<https://example.com>` or `<http://...>`. We need to
- * skip any URL match that falls inside one of these so the rule does not
- * double-report or flag already-correct usage.
- *
- * @param {string} line - Source line.
- * @returns {Array<[number, number]>} `[start, end)` column ranges of autolinks.
+ * Micromark token types whose text is not prose: code, HTML, links and their
+ * text, autolinks, and reference definitions. A URL inside one is never bare,
+ * and wrapping it would corrupt the construct.
  */
-function autolinkRanges(line) {
-  const ranges = /** @type {Array<[number, number]>} */ ([]);
-  const re = /<(?:https?:\/\/|www\.)[^\s>]*>/g;
-  let m;
-  while ((m = re.exec(line)) !== null) {
-    ranges.push([m.index, m.index + m[0].length]);
-  }
+const NON_PROSE_TOKEN_TYPES = new Set([
+  'codeFenced',
+  'codeIndented',
+  'codeText',
+  'htmlFlow',
+  'htmlText',
+  'link',
+  'image',
+  'autolink',
+  'definition'
+]);
+
+/**
+ * Collect, per line, the column ranges covered by non-prose tokens.
+ *
+ * A token spanning several lines, such as a code span that wraps or an HTML
+ * block, covers the rest of its first line, every middle line, and the start
+ * of its last line.
+ *
+ * @param {Array<{type: string, startLine: number, startColumn: number, endLine: number, endColumn: number, children: Array<any>}>} tokens
+ *   Micromark tokens from `params.parsers.micromark.tokens`.
+ * @param {number} lineCount - Number of lines in the document.
+ * @returns {Array<Array<[number, number]>>} Zero-based `[start, end)` ranges per line.
+ */
+function nonProseRanges(tokens, lineCount) {
+  const ranges = Array.from({ length: lineCount }, () => /** @type {Array<[number, number]>} */ ([]));
+  const visit = (list) => {
+    for (const token of list) {
+      if (!NON_PROSE_TOKEN_TYPES.has(token.type)) {
+        visit(token.children);
+        continue;
+      }
+      for (let ln = token.startLine; ln <= token.endLine && ln <= lineCount; ln++) {
+        const start = ln === token.startLine ? token.startColumn - 1 : 0;
+        const end = ln === token.endLine ? token.endColumn - 1 : Infinity;
+        ranges[ln - 1].push([start, end]);
+      }
+    }
+  };
+  visit(tokens);
   return ranges;
 }
 
@@ -102,7 +129,7 @@ export default {
   names: ["no-bare-url", "BU001"],
   description: "Bare URL used. Surround with < and >.",
   tags: ["links", "url"],
-  parser: "none",
+  parser: "micromark",
   information: new URL("https://github.com/davidanson/markdownlint/blob/main/doc/md034.md"),
   function:
     /**
@@ -132,53 +159,33 @@ export default {
       const allowedDomains = Array.isArray(config.allowedDomains) ? config.allowedDomains : [];
 
       const lines = params.lines;
-      const ctx = buildLineContext(lines);
+      const excluded = nonProseRanges(params.parsers.micromark.tokens, lines.length);
 
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
-
-        // Skip lines that are entirely inside a fenced code block or frontmatter.
-        if (ctx.isInFencedCode(i) || ctx.isInFrontmatter(i)) {
-          continue;
-        }
-
-        // Skip reference link definitions: `[label]: url` or `[label]: url "title"`.
-        // These are not bare URLs in prose — they are part of Markdown link syntax.
-        if (/^\s{0,3}\[[^\]]+\]:\s/.test(line)) {
-          continue;
-        }
-
-        // Precompute autolink ranges for this line so we can skip them cheaply.
-        const autolinks = autolinkRanges(line);
+        const lineExcluded = excluded[i];
 
         // Scan for bare URL matches using the regex.
         BARE_URL_RE.lastIndex = 0;
         let match;
         while ((match = BARE_URL_RE.exec(line)) !== null) {
-          let url = match[0];
-          let urlStart = match.index;
+          const urlStart = match.index;
+
+          // Skip a URL that starts inside code, HTML, a link, or an autolink.
+          if (inRanges(lineExcluded, urlStart)) continue;
+
+          // End the URL where the next non-prose span begins, so an HTML tag
+          // or code span written directly after it stays outside the fix.
+          let urlEnd = urlStart + match[0].length;
+          for (const [start] of lineExcluded) {
+            if (start > urlStart && start < urlEnd) urlEnd = start;
+          }
 
           // Strip trailing punctuation that slipped through the regex.
-          const stripped = trimTrailingPunctuation(url);
-          if (stripped.length < url.length) {
-            url = stripped;
-            // Do NOT change urlStart — the URL still begins at the same column.
-          }
+          const url = trimTrailingPunctuation(line.slice(urlStart, urlEnd));
 
           // If stripping left nothing meaningful, skip.
           if (!url || url.length < 4) continue;
-
-          // A URL written as its own link text ("[https://x](https://x)") is
-          // already a link; the regex's \S+ runs on through the destination.
-          if (line[urlStart - 1] === '[' && match[0].includes('](')) continue;
-
-          // Check per-column contexts for the start of the URL.
-          if (ctx.isInInlineCode(i, urlStart)) continue;
-          if (ctx.isInLinkDestination(i, urlStart)) continue;
-          if (ctx.isInHtmlComment(i, urlStart)) continue;
-
-          // Skip if the URL is inside an autolink <url>.
-          if (inRanges(autolinks, urlStart)) continue;
 
           // Apply allowedDomains filter.
           if (allowedDomains.length > 0) {

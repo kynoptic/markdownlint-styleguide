@@ -159,6 +159,10 @@ const cases = [
   ['BCE001 footnote number after a period', backtickCodeElements, 'It fails in older desktop clients.4 Most teams test early.', 'It fails when clients.json is missing.'],
   ['BCE001 slash list of IDs or versions', backtickCodeElements, 'See ADR-021/022/024 and the 5.5/5.4-mini pair for the history.', 'See src/rules/index.js for the history.'],
   ['BU001 URL used as its own link text', noBareUrls, 'Docs. Accessed May 2, 2026. [https://example.com/docs/guide](https://example.com/docs/guide).', 'Docs. Accessed May 2, 2026. https://example.com/docs/guide'],
+  ['BU001 URL in an inline HTML attribute', noBareUrls, 'Text <a href="https://example.com/docs">Docs</a> and <img src="https://example.com/logo.png"> here.', 'Text https://example.com/docs and <img src="https://example.com/logo.png"> here.'],
+  ['BU001 URL in an HTML block', noBareUrls, '<img src="https://example.com/logo.png">\n\n<p align="center">\n  <a href="https://example.com/docs">Docs</a>\n  Mirror: https://example.com/mirror\n</p>', '- Logo at https://example.com/logo.png\n\n<img src="https://example.com/logo.png">'],
+  ['BU001 URL inside link text', noBareUrls, 'See [the docs at https://example.com/a for info](https://example.com/a) today.', '| Link | Mirror |\n| --- | --- |\n| [the docs](https://example.com/a) | https://example.com/b |'],
+  ['BU001 URL in a code span that wraps lines', noBareUrls, 'Run `curl\nhttps://example.com/x` now.', 'Run `curl` against\nhttps://example.com/x now.'],
   ['DL001 heading anchor with underscores and a dot', noDeadInternalLinks, '- [sample_run_data.json](#sample_run_datajson)\n\n## sample_run_data.json\n\nText.', '- [sample](#sample_run_data_missing)\n\n## sample_run_data.json\n\nText.'],
   ['DTC001 date range inheriting the first date\'s year', dateTimeConsistency, 'The window ran from Wednesday, January 1, 2020, to Friday, January 3.', 'The window ran from Wednesday, January 1, 2020, to Thursday, January 3.']
 ];
