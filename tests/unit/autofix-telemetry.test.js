@@ -6,6 +6,7 @@
  */
 
 import { AutofixTelemetry } from '../../src/rules/autofix-telemetry.js';
+import { THREE_TIER_THRESHOLDS } from '../../src/rules/autofix-safety.js';
 
 describe('AutofixTelemetry', () => {
   describe('Telemetry collection', () => {
@@ -307,8 +308,8 @@ describe('AutofixTelemetry', () => {
           rule: 'test-rule',
           original: `test${i}`,
           fixed: `\`test${i}\``,
-          confidence: 0.48 + (i * 0.01), // Range from 0.48 to 0.57
-          applied: i >= 2 // Applied when confidence >= 0.5
+          confidence: 0.68 + (i * 0.01), // Range from 0.68 to 0.77
+          applied: i >= 2 // Applied when confidence >= 0.7
         });
       }
       
@@ -394,6 +395,20 @@ describe('AutofixTelemetry', () => {
       });
       
       expect(telemetry.config.outputFile).toBe('/tmp/telemetry-test.json');
+    });
+  });
+
+  describe('Near-threshold band', () => {
+    test('test_should_center_near_threshold_band_on_auto_fix_threshold_when_analyzing', () => {
+      const telemetry = new AutofixTelemetry({ enabled: true });
+      // 0.66-0.74 sit within 0.05 of the 0.7 auto-fix threshold; 0.5 and 0.55 do not.
+      for (const confidence of [0.5, 0.55, 0.66, 0.68, 0.7, 0.72, 0.74]) {
+        telemetry.recordDecision({ rule: 'test-rule', original: 'x', confidence, applied: confidence >= 0.7 });
+      }
+
+      const { thresholdRecommendations } = telemetry.getInsights();
+      expect(thresholdRecommendations.currentThreshold).toBe(THREE_TIER_THRESHOLDS.autoFix);
+      expect(thresholdRecommendations.nearThresholdCount).toBe(5);
     });
   });
 });

@@ -5,6 +5,9 @@
  * Provides structured visibility into autofix decisions, confidence scores, and heuristic contributions.
  */
 
+// Read only inside getInsights, so the import cycle with autofix-safety.js is safe.
+import { THREE_TIER_THRESHOLDS } from './autofix-safety.js';
+
 /**
  * @typedef {Object} TelemetryDecision
  * @property {string} rule - Rule that made the decision
@@ -52,7 +55,7 @@
  * @property {string[]} potentiallyPermissiveHeuristics - Heuristics that may be allowing questionable fixes
  * @property {Object} thresholdRecommendations - Recommendations for threshold adjustments
  * @property {number} thresholdRecommendations.nearThresholdCount - Decisions near threshold
- * @property {number} thresholdRecommendations.currentThreshold - Current threshold (typically 0.5)
+ * @property {number} thresholdRecommendations.currentThreshold - Auto-fix threshold the band centers on
  * @property {string} thresholdRecommendations.suggestion - Human-readable suggestion
  */
 
@@ -193,12 +196,13 @@ export class AutofixTelemetry {
    * @returns {TelemetryInsights} Insights for heuristic tuning
    */
   getInsights() {
+    const threshold = THREE_TIER_THRESHOLDS.autoFix;
     const insights = {
       potentiallyAggressiveHeuristics: [],
       potentiallyPermissiveHeuristics: [],
       thresholdRecommendations: {
         nearThresholdCount: 0,
-        currentThreshold: 0.5,
+        currentThreshold: threshold,
         suggestion: ''
       }
     };
@@ -253,13 +257,13 @@ export class AutofixTelemetry {
       }
     }
 
-    // Analyze decisions near threshold (0.45 - 0.55)
-    const nearThreshold = this.decisions.filter(d => d.confidence >= 0.45 && d.confidence <= 0.55);
+    // Analyze decisions within 0.05 of the auto-fix threshold
+    const nearThreshold = this.decisions.filter(d => d.confidence >= threshold - 0.05 && d.confidence <= threshold + 0.05);
     insights.thresholdRecommendations.nearThresholdCount = nearThreshold.length;
 
     if (nearThreshold.length > this.decisions.length * 0.3) {
       insights.thresholdRecommendations.suggestion = 
-        'High concentration of decisions near threshold (0.5). Consider adjusting heuristic weights for clearer separation.';
+        `High concentration of decisions near threshold (${threshold}). Consider adjusting heuristic weights for clearer separation.`;
     } else if (nearThreshold.length > 0) {
       const appliedNearThreshold = nearThreshold.filter(d => d.applied).length;
       const rate = appliedNearThreshold / nearThreshold.length;
