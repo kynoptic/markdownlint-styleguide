@@ -166,9 +166,9 @@ CI runs automated vulnerability scanning:
 
 `cachedLint`, exported as `markdownlint-styleguide/cache`, wraps markdownlint's `lint()` and skips files that have not changed since the last run. Caching is off unless the caller passes `cache: { enabled: true }`. Results are stored as JSON in `.markdownlint-cache/`, or in `cache.location` when set.
 
-A file's stored results are reused only when three hashes match: the file's content, the rule set, and the configuration. The configuration hash sorts object keys at every depth, so key order never invalidates the cache and nested values always count. When a file changes, every cached file that links to it, directly or through other files, is linted again, so a renamed heading still surfaces dead anchors elsewhere. A missing, corrupt, or older-format cache is treated as empty, and if linting the changed files throws, `cachedLint` lints every file without the cache.
+A file's stored results are reused only when three hashes match: the file's content, the rule set, and the configuration. The configuration hash sorts object keys at every depth, so key order never invalidates the cache and nested values always count. Each entry also records the content hash of every file it links to, or that the file is missing, and a lookup whose recorded states differ from the disk lints the file again, so a renamed heading or a deleted target still surfaces dead links elsewhere. A missing, corrupt, or older-format cache is treated as empty, and if linting the changed files throws, `cachedLint` lints every file without the cache.
 
-Known limit: the rule-set hash covers each rule's names, description, and main function source, not the helper modules the rule imports. Delete `.markdownlint-cache/` after upgrading this package so a change confined to a helper takes effect. The [incremental cache decision](adr/adr-011-incremental-lint-cache.md) records the design.
+The rule-set hash covers every source file under `src/` and the package and markdownlint versions, so an upgrade or a change to a shared helper invalidates the cache. The [incremental cache decision](adr/adr-011-incremental-lint-cache.md) records the design.
 
 ## Build
 
