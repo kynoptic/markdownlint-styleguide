@@ -73,11 +73,11 @@ export function mergeAutofixSafetyConfig(overrides) {
 
   const merged = { ...DEFAULT_SAFETY_CONFIG };
 
-  // Scalar overrides
-  if (overrides.enabled !== undefined) merged.enabled = overrides.enabled;
-  if (overrides.confidenceThreshold !== undefined) merged.confidenceThreshold = overrides.confidenceThreshold;
-  if (overrides.reviewThreshold !== undefined) merged.reviewThreshold = overrides.reviewThreshold;
-  if (overrides.requireManualReview !== undefined) merged.requireManualReview = overrides.requireManualReview;
+  // Scalar overrides. Config validation accepts null as unset, so null keeps the default.
+  if (overrides.enabled != null) merged.enabled = overrides.enabled;
+  if (overrides.confidenceThreshold != null) merged.confidenceThreshold = overrides.confidenceThreshold;
+  if (overrides.reviewThreshold != null) merged.reviewThreshold = overrides.reviewThreshold;
+  if (overrides.requireManualReview != null) merged.requireManualReview = overrides.requireManualReview;
 
   // Array fields: concatenate with defaults, deduplicate
   const mergeArrays = (defaults, additions) => {

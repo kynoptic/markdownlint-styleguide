@@ -159,6 +159,17 @@ describe('autofixSafety option', () => {
       expect(withNone.map((v) => [v.lineNumber, Boolean(v.fixInfo)])).toEqual([[1, false], [3, true]]);
     });
 
+    // markdownlint configs treat null as unset, so a null safety setting keeps its default.
+    test.each(['enabled', 'confidenceThreshold', 'reviewThreshold', 'requireManualReview'])(
+      'test_should_keep_default_safety_when_%s_is_null',
+      async (setting) => {
+        const violations = await lintWith(BELOW_DEFAULT, 'sentence-case-heading', { autofixSafety: { [setting]: null } });
+
+        expect(configErrors(violations)).toEqual([]);
+        expect(applyFixes(BELOW_DEFAULT, violations)).toBe(BELOW_DEFAULT);
+      }
+    );
+
     test('test_should_report_heading_when_it_contains_object_prototype_word', async () => {
       const violations = await lintWith('# The Constructor pattern\n', 'sentence-case-heading', true);
 
@@ -176,6 +187,14 @@ describe('autofixSafety option', () => {
 
       expect(withoutSetting[0].fixInfo).toBeFalsy();
       expect(applyFixes(markdown, withSafeWord)).toBe('Use the `--verbose` flag.\n');
+    });
+
+    test('test_should_withhold_fix_when_enabled_is_null', async () => {
+      const markdown = 'Use the --verbose flag.\n';
+      const violations = await lintWith(markdown, 'backtick-code-elements', { autofixSafety: { enabled: null } });
+
+      expect(configErrors(violations)).toEqual([]);
+      expect(applyFixes(markdown, violations)).toBe(markdown);
     });
 
     test('test_should_withhold_fix_without_review_when_token_is_in_never_flag', async () => {
