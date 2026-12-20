@@ -16,8 +16,8 @@ const colors = {
   yellow: '\x1b[33m',
 };
 
-function showHelp() {
-  console.log(`
+function showHelp(write = console.log) {
+  write(`
 ${colors.cyan}markdownlint-styleguide${colors.reset} - Custom markdownlint rules CLI
 
 ${colors.yellow}Usage:${colors.reset}
@@ -86,8 +86,10 @@ function main() {
     // Doctor command
     runScript('doctor.cjs', args.slice(1));
   } else {
-    // Unknown command: treat as init args
-    runScript('init.cjs', args);
+    // Unknown command: name it, print usage to stderr, and fail
+    console.error(`Unknown command: ${firstArg}`);
+    showHelp(console.error);
+    process.exitCode = 1;
   }
 }
 

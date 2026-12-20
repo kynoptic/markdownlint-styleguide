@@ -5,7 +5,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { execSync } from 'child_process';
+import { execSync, spawnSync } from 'child_process';
 import { parse as parseJsonc } from 'jsonc-parser';
 
 const scriptPath = path.resolve('./scripts/init.cjs');
@@ -63,6 +63,20 @@ describe('cli.cjs', () => {
       expect(output).toContain('markdownlint-styleguide');
       expect(output).toContain('init');
       expect(output).toContain('doctor');
+    });
+
+    it('should exit 1 and print usage to stderr when the command is unknown', () => {
+      const result = spawnSync(process.execPath, [cliPath, 'bogus'], {
+        encoding: 'utf8',
+        cwd: tempDir,
+        input: '',
+        timeout: 30000,
+      });
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('bogus');
+      expect(result.stderr).toContain('Usage:');
+      expect(result.stdout).not.toContain('setup wizard');
     });
   });
 });
