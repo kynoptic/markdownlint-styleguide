@@ -12,6 +12,7 @@ Engineering record — refactors, internal tooling, build changes, ADRs, depende
 - **The starter `templates/package.json` installs the current release.** A test fails when its pinned tag differs from `package.json`'s version, so a release that bumps one must bump both.
 - **The validation tool's config loader stops on a malformed config file.** It loaded whatever part of a truncated file parsed, so a run could silently use the wrong sources.
 - **The validation tool checks repo names and clones without a shell.** A space in the working directory split the clone path, and a `..` or leading `-` in a name escaped the clone folder or read as a `gh` option.
+- **Updated `cross-spawn`, `minimatch`, and `semver` to clear the CI security job.** New advisories against these dev-only packages had kept `osv-scanner` failing on `main` since early December.
 
 ## [4.1.4] - 2026-11-30
 
