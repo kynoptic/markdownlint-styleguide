@@ -4,6 +4,10 @@ User-facing changes — new capabilities, behavior changes, fixes that affected 
 
 ## [Unreleased]
 
+### Changed
+
+- **The SC001 rule's `--fix` skips headings it scores as uncertain.** Such headings are still reported for you to fix by hand; lower `confidenceThreshold` in the rule's `autofixSafety` setting to fix more of them automatically.
+
 ### Fixed
 
 - **The basic preset runs only its two custom rules.** It switches off the bare-URL, dead-link, ampersand, and empty-list-item rules that `"default": true` had been turning on, and the VS Code templates now carry exactly their preset's rules.
@@ -17,6 +21,9 @@ User-facing changes — new capabilities, behavior changes, fixes that affected 
 - **The SC001 and DTC001 rules run several times faster on long documents.**
 - **`mdsg` stops on a mistyped command, option, or preset.** It used to ignore the mistake and run the setup wizard; `--preset=basic` now works as well as `--preset basic`.
 - **Workflows from `mdsg init --github-action` run a supported Node version.** They pinned Node 20, below the package's own minimum.
+- **The `autofixSafety` setting works on the four rules that fix text.** SC001, BCE001, BU001, and NLA001 each rejected it as an unknown option.
+- **The casing rules treat words like "constructor" as ordinary words.** They were kept capitalized as if they were known product names.
+- **The telemetry example in the docs now runs as written.**
 
 ## [4.1.4] - 2026-11-30
 
