@@ -5,7 +5,7 @@
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { parse } from 'jsonc-parser';
+import { parse, printParseErrorCode } from 'jsonc-parser';
 
 /**
  * Default configuration structure.
@@ -39,6 +39,36 @@ function expandTildePath(filePath) {
 }
 
 /**
+ * Parse JSONC text, failing on the first syntax error so that a truncated file
+ * never loads with partial values.
+ * @param {string} content - Raw file contents
+ * @param {string} configPath - Path named in error messages
+ * @returns {Object} Parsed configuration object
+ */
+function parseConfigText(content, configPath) {
+  if (content.trim() === '') {
+    throw new Error(`Config file is empty: ${configPath}`);
+  }
+
+  const errors = [];
+  // JSONC allows trailing commas, so they are not syntax errors here.
+  const config = parse(content, errors, { allowTrailingComma: true });
+  if (errors.length > 0) {
+    const { error, offset } = errors[0];
+    const before = content.slice(0, offset).split('\n');
+    const line = before.length;
+    const column = before[before.length - 1].length + 1;
+    throw new Error(`Failed to parse config file ${configPath}: ${printParseErrorCode(error)} at line ${line}, column ${column}`);
+  }
+
+  if (config === null || typeof config !== 'object' || Array.isArray(config)) {
+    throw new Error(`Config file must contain a JSON object: ${configPath}`);
+  }
+
+  return config;
+}
+
+/**
  * Load configuration from file.
  * @param {string} configPath - Path to configuration file
  * @returns {Promise<Object>} Configuration object
@@ -46,7 +76,7 @@ function expandTildePath(filePath) {
 export async function loadConfig(configPath) {
   try {
     const content = await fs.promises.readFile(configPath, 'utf8');
-    const config = parse(content);
+    const config = parseConfigText(content, configPath);
 
     // Expand tilde paths in local sources (guard against non-array inputs)
     const localSources = config.sources?.local || DEFAULT_CONFIG.sources.local;

@@ -2,7 +2,10 @@
  * @unit
  * Unit tests for external validation configuration loader.
  */
-import { describe, test, expect } from '@jest/globals';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { describe, test, expect, beforeEach, afterEach } from '@jest/globals';
 import { loadConfig, validateConfig } from '../../../src/validation/config-loader.js';
 
 describe('Config loader', () => {
@@ -42,6 +45,48 @@ describe('Config loader', () => {
 
       // Restore original
       fs.promises.readFile = originalReadFile;
+    });
+  });
+
+  describe('loadConfig with malformed files', () => {
+    let dir;
+    let configPath;
+
+    beforeEach(() => {
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mdsg-config-'));
+      configPath = path.join(dir, '.markdownlint-styleguide-validation.jsonc');
+    });
+
+    afterEach(() => {
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    test('test_should_throw_naming_file_and_parse_error_when_config_is_truncated', async () => {
+      fs.writeFileSync(configPath, '{ "sources": { "local": ["a" ', 'utf8');
+
+      await expect(loadConfig(configPath)).rejects.toThrow(configPath);
+      await expect(loadConfig(configPath)).rejects.toThrow(/CloseBracketExpected/);
+    });
+
+    test('test_should_throw_naming_file_when_config_is_empty', async () => {
+      fs.writeFileSync(configPath, '', 'utf8');
+
+      await expect(loadConfig(configPath)).rejects.toThrow(/empty/);
+      await expect(loadConfig(configPath)).rejects.toThrow(configPath);
+    });
+
+    test('test_should_throw_naming_file_when_config_is_not_an_object', async () => {
+      fs.writeFileSync(configPath, 'null', 'utf8');
+
+      await expect(loadConfig(configPath)).rejects.toThrow(configPath);
+    });
+
+    test('test_should_load_config_when_trailing_commas_present', async () => {
+      fs.writeFileSync(configPath, '{ "sources": { "local": ["./docs"], }, }', 'utf8');
+
+      const config = await loadConfig(configPath);
+
+      expect(config.sources.local).toEqual(['./docs']);
     });
   });
 
