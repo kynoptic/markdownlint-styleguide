@@ -270,7 +270,10 @@ function anchorExists(filePath, anchor) {
  *    does not match "docs/release-workflow.md";
  * 3. the pattern is an all-caps fill-in marker and appears with the same case
  *    as a whole "-", "_", or "." separated part of the file name: "XXX"
- *    matches "adr-XXX-title.md".
+ *    matches "adr-XXX-title.md";
+ * 4. the file name is written in capitals, as template tokens are, and one of
+ *    its parts equals a pattern, ignoring case: "link" matches "SURVEY_LINK",
+ *    while "LICENSE" and "RELEASE_NOTES" stay checked.
  * Patterns are sorted into sets once, so checking a link costs no RegExp.
  * @param {string[]} patterns - Placeholder patterns from the configuration
  * @returns {(target: string) => boolean} True when the target is a placeholder
@@ -302,7 +305,10 @@ function compilePlaceholderMatcher(patterns) {
     if (names.has(target.toLowerCase()) || names.has(stem.toLowerCase())) {
       return true;
     }
-    return markers.size > 0 && stem.split(/[-_.]/).some((part) => markers.has(part));
+    const allCaps = stem === stem.toUpperCase() && stem !== stem.toLowerCase();
+    return stem.split(/[-_.]/).some(
+      (part) => markers.has(part) || (allCaps && names.has(part.toLowerCase()))
+    );
   };
 }
 
