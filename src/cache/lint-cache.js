@@ -58,6 +58,57 @@ export function hashConfig(config) {
 }
 
 /**
+ * Fingerprint a source tree and the versions it ships with.
+ * Hashes the relative path and content of every file under `sourceDir`, so an
+ * edit to any module a rule imports changes the fingerprint, not only edits to
+ * the rule's main function.
+ * @param {Object} options
+ * @param {string} options.sourceDir - Root of the source tree to hash
+ * @param {string[]} options.versions - Version strings to include, such as the package version
+ * @returns {string} Hex-encoded SHA-256 hash
+ */
+export function computeSourceFingerprint({ sourceDir, versions }) {
+  /** @type {string[]} */
+  const parts = [];
+  /** @param {string} dir */
+  const walk = (dir) => {
+    const dirents = fs.readdirSync(dir, { withFileTypes: true })
+      .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const dirent of dirents) {
+      const fullPath = path.join(dir, dirent.name);
+      if (dirent.isDirectory()) {
+        walk(fullPath);
+      } else if (dirent.isFile()) {
+        const relative = path.relative(sourceDir, fullPath).split(path.sep).join('/');
+        parts.push(`${relative}\0${hashContent(fs.readFileSync(fullPath, 'utf8'))}`);
+      }
+    }
+  };
+  walk(sourceDir);
+  return hashContent(`${versions.join('\0')}\n${parts.join('\n')}`);
+}
+
+/**
+ * Compute the rule-set hash stored with each cache entry.
+ * Combines the package source fingerprint with each custom rule's names,
+ * description, and function source, which covers rules supplied from outside
+ * this package.
+ * @param {Array} customRules - Array of markdownlint rule objects
+ * @param {string} sourceFingerprint - Result of `computeSourceFingerprint` for this package
+ * @returns {string} Hex-encoded SHA-256 hash
+ */
+export function computeRuleVersionHash(customRules, sourceFingerprint) {
+  const parts = (customRules || []).map(rule => {
+    const names = Array.isArray(rule.names) ? rule.names.join(',') : String(rule.names || '');
+    const desc = rule.description || '';
+    const fn = typeof rule.function === 'function' ? rule.function.toString() : '';
+    return `${names}:${desc}:${fn}`;
+  });
+
+  return hashContent(`${sourceFingerprint}\n${parts.join('|')}`);
+}
+
+/**
  * @typedef {Object} CacheEntry
  * @property {string} contentHash - SHA-256 of the file content
  * @property {string} ruleVersionHash - SHA-256 of the rule source files

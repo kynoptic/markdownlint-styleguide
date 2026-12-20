@@ -6,8 +6,11 @@ import { describe, test, expect, beforeEach, afterEach } from '@jest/globals';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
+import { fileURLToPath } from 'url';
 import markdownIt from 'markdown-it';
+import { getVersion } from 'markdownlint';
 import { cachedLint } from '../../src/cache/cached-lint.js';
+import * as lintCache from '../../src/cache/lint-cache.js';
 import rules from '../../src/index.js';
 
 // Config that enables our custom rules (default: false disables everything including custom rules)
@@ -286,6 +289,29 @@ describe('cachedLint', () => {
 
       // Should still produce results (not use stale cache)
       expect(results).toBeDefined();
+    });
+  });
+
+  describe('rule version hash', () => {
+    test('test_should_store_hash_of_package_sources_and_versions', async () => {
+      const filePath = path.join(projectDir, 'clean.md');
+      await cachedLint({
+        files: [filePath],
+        customRules: rules,
+        config: testConfig,
+        markdownItFactory,
+        cache: { enabled: true, location: cacheDir }
+      });
+
+      const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+      const { version } = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
+      const fingerprint = lintCache.computeSourceFingerprint({
+        sourceDir: path.join(packageRoot, 'src'),
+        versions: [version, getVersion()]
+      });
+
+      const data = JSON.parse(fs.readFileSync(path.join(cacheDir, 'cache.json'), 'utf8'));
+      expect(data.entries[filePath].ruleVersionHash).toBe(lintCache.computeRuleVersionHash(rules, fingerprint));
     });
   });
 });

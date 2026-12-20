@@ -7,6 +7,7 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { CacheStore, hashContent, hashFile, hashConfig } from '../../src/cache/lint-cache.js';
+import * as lintCache from '../../src/cache/lint-cache.js';
 
 /** Create a temporary directory for cache tests */
 function createTempDir() {
@@ -567,5 +568,49 @@ describe('CacheStore', () => {
       expect(keys).toContain('b.md');
       expect(keys).toHaveLength(2);
     });
+  });
+});
+
+describe('computeSourceFingerprint', () => {
+  let sourceDir;
+
+  beforeEach(() => {
+    sourceDir = createTempDir();
+    fs.mkdirSync(path.join(sourceDir, 'rules', 'helpers'), { recursive: true });
+    fs.writeFileSync(path.join(sourceDir, 'rules', 'main-rule.js'), 'export default 1;\n');
+    fs.writeFileSync(path.join(sourceDir, 'rules', 'helpers', 'shared-words.js'), 'export const words = [];\n');
+  });
+
+  afterEach(() => {
+    removeTempDir(sourceDir);
+  });
+
+  const fingerprint = (versions = ['1.0.0']) => lintCache.computeSourceFingerprint({ sourceDir, versions });
+
+  test('test_should_return_same_fingerprint_when_nothing_changes', () => {
+    expect(fingerprint()).toBe(fingerprint());
+  });
+
+  test('test_should_change_fingerprint_when_shared_module_content_changes', () => {
+    const before = fingerprint();
+    fs.writeFileSync(path.join(sourceDir, 'rules', 'helpers', 'shared-words.js'), 'export const words = [\'Acme\'];\n');
+    expect(fingerprint()).not.toBe(before);
+  });
+
+  test('test_should_change_fingerprint_when_module_added', () => {
+    const before = fingerprint();
+    fs.writeFileSync(path.join(sourceDir, 'rules', 'helpers', 'extra.js'), 'export {};\n');
+    expect(fingerprint()).not.toBe(before);
+  });
+
+  test('test_should_change_fingerprint_when_package_version_changes', () => {
+    expect(fingerprint(['1.0.1'])).not.toBe(fingerprint(['1.0.0']));
+  });
+
+  test('test_should_change_rule_version_hash_when_fingerprint_changes', () => {
+    const customRules = [{ names: ['XX001'], description: 'Example', function: () => {} }];
+    const before = lintCache.computeRuleVersionHash(customRules, fingerprint());
+    fs.writeFileSync(path.join(sourceDir, 'rules', 'helpers', 'shared-words.js'), 'export const words = [\'Acme\'];\n');
+    expect(lintCache.computeRuleVersionHash(customRules, fingerprint())).not.toBe(before);
   });
 });

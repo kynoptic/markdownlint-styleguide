@@ -7,35 +7,39 @@
  */
 
 import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { getVersion } from 'markdownlint';
 import { lint } from 'markdownlint/promise';
-import { CacheStore, hashContent, hashFile, hashConfig } from './lint-cache.js';
+import {
+  CacheStore,
+  hashFile,
+  hashConfig,
+  computeRuleVersionHash,
+  computeSourceFingerprint
+} from './lint-cache.js';
 import { extractDependencies } from './dependency-tracker.js';
 
+const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+
+/** @type {string | null} */
+let packageFingerprint = null;
+
 /**
- * Compute a combined hash of all rule source files.
- * Uses the rule objects' source file locations when available,
- * otherwise falls back to hashing the rule names/descriptions.
- * @param {Array} customRules - Array of markdownlint rule objects
- * @returns {string} Combined hash of rule sources
+ * Fingerprint of this package's code: every file under `src/` (the rules and
+ * every module they import) plus the package and markdownlint versions.
+ * Computed once per process.
+ * @returns {string}
  */
-function computeRuleVersionHash(customRules) {
-  if (!customRules || customRules.length === 0) {
-    return hashContent('no-rules');
+function getPackageFingerprint() {
+  if (packageFingerprint === null) {
+    const { version } = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'));
+    packageFingerprint = computeSourceFingerprint({
+      sourceDir: path.join(PACKAGE_ROOT, 'src'),
+      versions: [version, getVersion()]
+    });
   }
-
-  // Build a fingerprint from rule metadata
-  // For custom rules loaded from files, we could hash the source,
-  // but rules are typically loaded as objects. Use names + descriptions
-  // as a stable identifier, and hash the function source as a proxy
-  // for detecting code changes.
-  const parts = customRules.map(rule => {
-    const names = Array.isArray(rule.names) ? rule.names.join(',') : String(rule.names || '');
-    const desc = rule.description || '';
-    const fn = typeof rule.function === 'function' ? rule.function.toString() : '';
-    return `${names}:${desc}:${fn}`;
-  });
-
-  return hashContent(parts.join('|'));
+  return packageFingerprint;
 }
 
 /**
@@ -87,7 +91,13 @@ export async function cachedLint(options) {
     // Corrupt cache — proceed with empty store
   }
 
-  const ruleVersionHash = computeRuleVersionHash(customRules);
+  let ruleVersionHash;
+  try {
+    ruleVersionHash = computeRuleVersionHash(customRules, getPackageFingerprint());
+  } catch {
+    // Package sources unreadable: no safe rule-set hash, so skip the cache.
+    return lint({ ...baseLintOpts, files });
+  }
   const configHashValue = hashConfig(config);
 
   // Separate files into cached (hit) and uncached (miss)
