@@ -6,9 +6,10 @@
  * 
  * PERFORMANCE CHARACTERISTICS:
  * - This rule performs synchronous file I/O operations which can become bottlenecks
- * - File existence checks and content reading scale O(n) with number of unique links
- * - Caching is implemented to minimize redundant file system operations within a lint run
- * - Cache is per-lint-run only (not persistent) due to markdownlint's design constraints
+ * - Each link costs one stat of its target; existence is never cached, so a
+ *   created or deleted file is seen on the next lint in the same process
+ * - A linked file's headings are cached and reused while its mtime and size
+ *   are unchanged, so an unchanged file is read and parsed once
  */
 
 import fs from 'fs';
@@ -23,11 +24,15 @@ import {
   createMarkdownlintLogger
 } from './config-validation.js';
 
-// Performance optimization: Cache for file existence and heading extraction
-// These caches are shared across all rule invocations within a single lint run
-const fileExistenceCache = new Map(); // filepath -> boolean
-const headingCache = new Map(); // filepath -> string[] (anchors)
-const contentCache = new Map(); // filepath -> string (file content)
+// Headings of linked files, shared across rule invocations. Each entry records
+// the mtime and size it was read at and is reused only while both still match.
+/** @type {Map<string, { mtimeMs: number, size: number, headings: string[] }>} */
+const headingCache = new Map();
+
+// A file modified this recently is not cached: on a filesystem with a coarse
+// clock (one-second mtimes, or a kernel tick of a few milliseconds), a second
+// same-size write in the same tick would leave mtime and size unchanged.
+const RECENT_WRITE_MS = 2000;
 
 /**
  * Convert a heading text to an anchor format used in GitHub-flavored markdown.
@@ -192,82 +197,60 @@ function detectRepoRoot(startDir) {
 }
 
 /**
- * Check if a file exists with caching for performance.
- * PERFORMANCE: Caches results to avoid redundant fs.statSync() calls.
+ * Check if a file or directory exists. Not cached, so a file created or
+ * deleted since the last lint in the same process is seen.
  * @param {string} filePath - Path to check
  * @returns {boolean} True if file exists
  */
 function fileExists(filePath) {
-  // Check cache first to avoid redundant file system calls
-  if (fileExistenceCache.has(filePath)) {
-    return fileExistenceCache.get(filePath);
-  }
-  
-  let exists;
   try {
     const stats = fs.statSync(filePath);
-    exists = stats.isFile() || stats.isDirectory();
+    return stats.isFile() || stats.isDirectory();
   } catch {
-    exists = false;
+    return false;
   }
-  
-  // Cache the result for future checks within this lint run
-  fileExistenceCache.set(filePath, exists);
-  return exists;
 }
 
 /**
- * Get file content with caching for performance.
- * PERFORMANCE: Caches file content to avoid redundant fs.readFileSync() calls.
- * @param {string} filePath - Path to the file
- * @returns {string|null} File content or null if not readable
- */
-function getFileContent(filePath) {
-  // Check cache first to avoid redundant file reads
-  if (contentCache.has(filePath)) {
-    return contentCache.get(filePath);
-  }
-  
-  let content;
-  try {
-    content = fs.readFileSync(filePath, 'utf8');
-  } catch {
-    content = null;
-  }
-  
-  // Cache the content for future reads within this lint run
-  contentCache.set(filePath, content);
-  return content;
-}
-
-/**
- * Get headings from a file with caching for performance.
- * PERFORMANCE: Caches extracted headings to avoid redundant parsing.
+ * Get headings from a file, reusing the cached list while the file's mtime
+ * and size match the ones it was read at.
  * @param {string} filePath - Path to the markdown file
  * @returns {string[]|null} Array of heading anchors or null if file not readable
  */
 function getFileHeadings(filePath) {
-  // Check cache first to avoid redundant extraction
-  if (headingCache.has(filePath)) {
-    return headingCache.get(filePath);
-  }
-  
-  const content = getFileContent(filePath);
-  if (content === null) {
-    headingCache.set(filePath, null);
+  let stats;
+  try {
+    stats = fs.statSync(filePath);
+  } catch {
+    headingCache.delete(filePath);
     return null;
   }
-  
+
+  const cached = headingCache.get(filePath);
+  if (cached && cached.mtimeMs === stats.mtimeMs && cached.size === stats.size) {
+    return cached.headings;
+  }
+
+  let content;
+  try {
+    content = fs.readFileSync(filePath, 'utf8');
+  } catch {
+    headingCache.delete(filePath);
+    return null;
+  }
+
   const headings = extractHeadings(content);
-  
-  // Cache the headings for future checks within this lint run
-  headingCache.set(filePath, headings);
+  if (Date.now() - stats.mtimeMs >= RECENT_WRITE_MS) {
+    headingCache.set(filePath, { mtimeMs: stats.mtimeMs, size: stats.size, headings });
+  } else {
+    headingCache.delete(filePath);
+  }
   return headings;
 }
 
 /**
  * Check if a heading anchor exists in a file.
- * PERFORMANCE: Uses cached file content and heading extraction.
+ * PERFORMANCE: Uses the heading cache, which follows the file's mtime and size.
  * @param {string} filePath - Path to the markdown file
  * @param {string} anchor - The heading anchor to find
  * @returns {boolean} True if anchor exists
@@ -511,7 +494,6 @@ function noDeadInternalLinks(params, onError) {
       // Check if it's a directory link (ends with /)
       const isDirectory = filePath.endsWith('/');
       
-      // PERFORMANCE: File existence checks are now cached to avoid redundant fs.statSync calls
       // For directories, check if the directory exists
       // For files, check if the file exists (try with and without .md extension)
       let exists;
@@ -522,7 +504,6 @@ function noDeadInternalLinks(params, onError) {
         exists = fileExists(resolvedPath);
         
         // If not found and doesn't have extension, try with allowed extensions
-        // PERFORMANCE: Extension checking uses cached fileExists results
         if (!exists && !path.extname(filePath)) {
           for (const ext of allowedExtensions) {
             if (fileExists(resolvedPath + ext)) {
@@ -542,7 +523,7 @@ function noDeadInternalLinks(params, onError) {
         });
       } else if (anchor && checkAnchors) {
         // If file exists and there's an anchor, validate the anchor
-        // PERFORMANCE: Anchor validation uses cached file content and heading extraction
+        // PERFORMANCE: Anchor validation reuses headings while the target is unchanged
         let targetFile = resolvedPath;
         if (!path.extname(filePath)) {
           // Try to find the file with an allowed extension
@@ -568,28 +549,15 @@ function noDeadInternalLinks(params, onError) {
 }
 
 /**
- * Clear performance caches between lint runs.
+ * Clear the heading cache and the detected repository roots.
  *
- * Call this before each lint pass in watch mode to prevent stale-cache false
- * negatives: if a linked file is deleted between runs, the cached "exists"
- * result would otherwise suppress the broken-link error.
- *
- * Single-shot `lint()` calls (non-watch) do not need to call this; the
- * caches are populated fresh at process start and benefit all files in the
- * same run.
- *
- * @example
- * // watch-mode integration
- * import noDeadInternalLinks, { clearCaches } from './no-dead-internal-links.js';
- * watcher.on('change', async () => {
- *   clearCaches(); // invalidate before each pass
- *   await lint({ ... });
- * });
+ * Repeated lints in one process do not need this: existence is checked on
+ * every lint, and a cached heading list is dropped once its file's mtime or
+ * size changes. Call it to release memory, or after creating or removing a
+ * `.git` marker, since a detected repository root is kept for the process.
  */
 export function clearCaches() {
-  fileExistenceCache.clear();
   headingCache.clear();
-  contentCache.clear();
   repoRootCache.clear();
 }
 
@@ -600,9 +568,7 @@ export function clearCaches() {
  */
 function getCacheStats() {
   return {
-    fileExistenceCache: fileExistenceCache.size,
-    headingCache: headingCache.size,
-    contentCache: contentCache.size
+    headingCache: headingCache.size
   };
 }
 

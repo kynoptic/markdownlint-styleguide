@@ -4,7 +4,7 @@
  * @fileoverview Tests for no-dead-internal-links rule.
  */
 
-import { describe, test, expect, beforeEach, afterEach } from '@jest/globals';
+import { describe, test, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
@@ -358,12 +358,8 @@ Broken [link format
       
       // Check initial state
       const initialStats = getCacheStats();
-      expect(initialStats).toHaveProperty('fileExistenceCache');
       expect(initialStats).toHaveProperty('headingCache');
-      expect(initialStats).toHaveProperty('contentCache');
-      expect(typeof initialStats.fileExistenceCache).toBe('number');
       expect(typeof initialStats.headingCache).toBe('number');
-      expect(typeof initialStats.contentCache).toBe('number');
     });
 
     test('cache clearing works correctly', () => {
@@ -373,17 +369,14 @@ Broken [link format
       
       // Check that caches have some data
       const beforeClear = getCacheStats();
-      const totalBefore = beforeClear.fileExistenceCache + beforeClear.headingCache + beforeClear.contentCache;
-      expect(totalBefore).toBeGreaterThan(0);
+      expect(beforeClear.headingCache).toBeGreaterThan(0);
       
       // Clear caches
       clearCaches();
       
       // Check that caches are empty
       const afterClear = getCacheStats();
-      expect(afterClear.fileExistenceCache).toBe(0);
       expect(afterClear.headingCache).toBe(0);
-      expect(afterClear.contentCache).toBe(0);
     });
   });
 
@@ -1448,6 +1441,95 @@ See [Foo](#foo-).
   });
 });
 
+describe('caches that follow the disk between lints in one process', () => {
+  let tmpDir;
+  let sourcePath;
+  let targetPath;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl001-fresh-'));
+    sourcePath = path.join(tmpDir, 'source.md');
+    targetPath = path.join(tmpDir, 'target.md');
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  /**
+   * Lint the source file through markdownlint, as an editor or watcher would.
+   * @returns {Promise<string[]>} Error details for the source file
+   */
+  async function lintSource() {
+    const results = await lint({
+      files: [sourcePath],
+      config: { default: false, 'no-dead-internal-links': true },
+      customRules: [noDeadInternalLinksRule]
+    });
+    return results[sourcePath].map((e) => e.errorDetail);
+  }
+
+  test('test_should_stop_reporting_when_missing_target_is_created', async () => {
+    fs.writeFileSync(sourcePath, '# Source\n\nSee [target](target.md).\n');
+    expect(await lintSource()).toEqual(['Link target "target.md" does not exist']);
+
+    fs.writeFileSync(targetPath, '# Target\n');
+
+    expect(await lintSource()).toEqual([]);
+  });
+
+  test('test_should_report_when_linked_target_is_deleted', async () => {
+    fs.writeFileSync(targetPath, '# Target\n');
+    fs.writeFileSync(sourcePath, '# Source\n\nSee [target](target.md).\n');
+    expect(await lintSource()).toEqual([]);
+
+    fs.rmSync(targetPath);
+
+    expect(await lintSource()).toEqual(['Link target "target.md" does not exist']);
+  });
+
+  test('test_should_report_when_heading_of_settled_target_is_renamed', async () => {
+    fs.writeFileSync(targetPath, '# Target\n\n## Alpha\n');
+    const settled = new Date(Date.now() - 60_000);
+    fs.utimesSync(targetPath, settled, settled);
+    fs.writeFileSync(sourcePath, '# Source\n\nSee [alpha](target.md#alpha).\n');
+    expect(await lintSource()).toEqual([]);
+
+    fs.writeFileSync(targetPath, '# Target\n\n## Bravo\n');
+
+    expect(await lintSource()).toEqual(['Heading anchor "#alpha" not found in "target.md"']);
+  });
+
+  test('test_should_report_when_linked_heading_is_renamed_within_one_timestamp', async () => {
+    // Both writes get the same whole-millisecond mtime, as a coarse
+    // filesystem clock would record for two writes in one tick.
+    const tick = new Date(Math.floor(Date.now()));
+    fs.writeFileSync(targetPath, '# Target\n\n## Alpha\n');
+    fs.utimesSync(targetPath, tick, tick);
+    fs.writeFileSync(sourcePath, '# Source\n\nSee [alpha](target.md#alpha).\n');
+    expect(await lintSource()).toEqual([]);
+
+    fs.writeFileSync(targetPath, '# Target\n\n## Bravo\n');
+    fs.utimesSync(targetPath, tick, tick);
+
+    expect(await lintSource()).toEqual(['Heading anchor "#alpha" not found in "target.md"']);
+  });
+
+  test('test_should_read_unchanged_target_once_when_linked_repeatedly', () => {
+    fs.writeFileSync(targetPath, '# Target\n\n## Alpha\n');
+    const settled = new Date(Date.now() - 60_000);
+    fs.utimesSync(targetPath, settled, settled);
+    const readSpy = jest.spyOn(fs, 'readFileSync');
+    const markdown = '[a](target.md#alpha)\n\n[b](target.md#alpha)\n\n[c](target.md#alpha)';
+
+    expect(runRuleWithContent(markdown, sourcePath)).toEqual([]);
+    expect(runRuleWithContent(markdown, sourcePath)).toEqual([]);
+
+    expect(readSpy.mock.calls.filter(([file]) => file === targetPath)).toHaveLength(1);
+  });
+});
+
 describe('watch-mode stale cache (NIL001 #204)', () => {
   let tmpDir;
 
@@ -1495,8 +1577,7 @@ describe('watch-mode stale cache (NIL001 #204)', () => {
     // Watch mode: target.md is deleted between runs
     fs.rmSync(targetPath);
 
-    // Without cache clearing, the stale cache would suppress the error (false negative).
-    // Clear caches between runs (as a watch-mode caller must do) to get correct results.
+    // A caller may still clear caches between runs; the result must be the same.
     clearCaches();
     const run2Fixed = lintFile(sourcePath);
 
@@ -1520,7 +1601,7 @@ describe('watch-mode stale cache (NIL001 #204)', () => {
     // Delete the linked file
     fs.rmSync(targetPath);
 
-    // Clear caches before the second run (the fix)
+    // Clear caches before the second run
     clearCaches();
 
     // Second run must detect the missing file
