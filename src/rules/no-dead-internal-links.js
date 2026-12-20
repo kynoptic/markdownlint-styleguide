@@ -34,6 +34,26 @@ const headingCache = new Map();
 // same-size write in the same tick would leave mtime and size unchanged.
 const RECENT_WRITE_MS = 2000;
 
+// Listeners told which files each lint of a document read, so the incremental
+// cache can record exactly those files as the document's dependencies.
+/** @type {Set<(file: string, targets: string[]) => void>} */
+const linkTargetListeners = new Set();
+
+/**
+ * Subscribe to the files this rule reads while linting each document: every
+ * path it checks for existence or reads headings from, as absolute paths.
+ * The listener runs once per linted document, after its links are checked.
+ * @param {(file: string, targets: string[]) => void} listener - Receives the
+ *   document's absolute path and the paths read for it
+ * @returns {() => void} Call to unsubscribe
+ */
+export function onLinkTargetsRead(listener) {
+  linkTargetListeners.add(listener);
+  return () => {
+    linkTargetListeners.delete(listener);
+  };
+}
+
 /**
  * Convert a heading text to an anchor format used in GitHub-flavored markdown.
  * Follows GitHub's punctuation handling (strip, don't hyphenate) and retains
@@ -440,6 +460,15 @@ function noDeadInternalLinks(params, onError) {
   const currentFileContent = params.lines.join('\n');
   const currentFileHeadings = extractHeadings(currentFileContent);
 
+  // Every linked path this lint reads, reported to `onLinkTargetsRead` listeners.
+  /** @type {Set<string>} */
+  const targetsRead = new Set();
+  /** @param {string} filePath */
+  const targetExists = (filePath) => {
+    targetsRead.add(filePath);
+    return fileExists(filePath);
+  };
+
   for (const { token, url: linkUrl } of collectLinks(params.parsers?.micromark?.tokens || [])) {
     const lineNumber = token.startLine;
     const columnStart = token.startColumn;
@@ -506,14 +535,14 @@ function noDeadInternalLinks(params, onError) {
       let exists;
 
       if (isDirectory) {
-        exists = fileExists(resolvedPath);
+        exists = targetExists(resolvedPath);
       } else {
-        exists = fileExists(resolvedPath);
+        exists = targetExists(resolvedPath);
         
         // If not found and doesn't have extension, try with allowed extensions
         if (!exists && !path.extname(filePath)) {
           for (const ext of allowedExtensions) {
-            if (fileExists(resolvedPath + ext)) {
+            if (targetExists(resolvedPath + ext)) {
               exists = true;
               break;
             }
@@ -535,13 +564,14 @@ function noDeadInternalLinks(params, onError) {
         if (!path.extname(filePath)) {
           // Try to find the file with an allowed extension
           for (const ext of allowedExtensions) {
-            if (fileExists(resolvedPath + ext)) {
+            if (targetExists(resolvedPath + ext)) {
               targetFile = resolvedPath + ext;
               break;
             }
           }
         }
         
+        targetsRead.add(targetFile);
         if (!anchorExists(targetFile, anchor)) {
           onError({
             lineNumber,
@@ -551,6 +581,14 @@ function noDeadInternalLinks(params, onError) {
           });
         }
       }
+    }
+  }
+
+  if (linkTargetListeners.size > 0) {
+    const document = path.resolve(currentFile);
+    const targets = [...targetsRead];
+    for (const listener of linkTargetListeners) {
+      listener(document, targets);
     }
   }
 }

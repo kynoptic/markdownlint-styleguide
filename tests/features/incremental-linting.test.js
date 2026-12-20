@@ -383,6 +383,110 @@ describe('cachedLint', () => {
     });
   });
 
+  describe('link targets as DL001 resolves them', () => {
+    let originalCwd;
+
+    const deadLinkDetails = (results, file) => (results[file] || [])
+      .filter(violation => violation.ruleNames.includes('DL001'))
+      .map(violation => violation.errorDetail);
+
+    const targetText = ['# Setup', '', '## Install the tools', '', 'Run the installer.', ''].join('\n');
+
+    beforeEach(() => {
+      originalCwd = process.cwd();
+      process.chdir(projectDir);
+      clearCaches();
+    });
+
+    afterEach(() => {
+      process.chdir(originalCwd);
+      clearCaches();
+    });
+
+    const rootConfig = {
+      ...testConfig,
+      'no-dead-internal-links': { linkBase: 'root', repoRoot: '.' }
+    };
+
+    test.each([
+      { label: 'extension fallback', target: 'setup.md', link: '[the setup](setup#install-the-tools)' },
+      { label: 'extension fallback without anchor', target: 'setup.md', link: '[the setup](setup)', change: 'delete' },
+      { label: 'percent-encoded path', target: 'setup guide.md', link: '[the setup](setup%20guide.md#install-the-tools)' },
+      { label: 'angle-bracketed path', target: 'setup guide.md', link: '[the setup](<setup guide.md#install-the-tools>)' },
+      { label: 'query string', target: 'setup.md', link: '[the setup](setup.md?plain=1#install-the-tools)' },
+      { label: 'parentheses in path', target: 'setup(v2).md', link: '[the setup](setup(v2).md#install-the-tools)' },
+      { label: 'titled link', target: 'setup.md', link: '[the setup](setup.md "Setup guide")', change: 'delete' },
+      {
+        label: 'root-relative path', target: 'guides/setup.md', dependent: 'docs/notes.md',
+        link: '[the setup](guides/setup.md#install-the-tools)', config: rootConfig
+      },
+      {
+        label: 'leading-slash root path', target: 'guides/setup.md', dependent: 'docs/notes.md',
+        link: '[the setup](/guides/setup.md#install-the-tools)', config: rootConfig
+      }
+    ])('test_should_relint_dependent_when_target_changes_through_$label', async ({
+      target, link, dependent = 'notes.md', config = testConfig, change = 'rename'
+    }) => {
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.mkdirSync(path.dirname(dependent), { recursive: true });
+      fs.writeFileSync(target, targetText);
+      fs.writeFileSync(dependent, ['# Field notes', '', `Read ${link} first.`, ''].join('\n'));
+      const opts = {
+        files: [dependent],
+        customRules: rules,
+        config,
+        markdownItFactory,
+        cache: { enabled: true, location: '.markdownlint-cache' }
+      };
+
+      const run1 = await cachedLint(opts);
+      expect(deadLinkDetails(run1, dependent)).toEqual([]);
+
+      if (change === 'delete') {
+        fs.rmSync(target);
+      } else {
+        fs.writeFileSync(target, targetText.replace('## Install the tools', '## Prepare the tools'));
+      }
+      clearCaches();
+
+      const uncached = await cachedLint({ ...opts, cache: { enabled: false } });
+      expect(deadLinkDetails(uncached, dependent)).toHaveLength(1);
+
+      clearCaches();
+      const run2 = await cachedLint(opts);
+      expect(deadLinkDetails(run2, dependent)).toEqual(deadLinkDetails(uncached, dependent));
+    });
+
+    test('test_should_skip_cache_when_link_rule_reads_are_not_observable', async () => {
+      // A DL001 the cache cannot observe, such as one from another copy of the
+      // package, reads files the entry would not record as dependencies.
+      const opaqueLinkRule = {
+        names: ['DL001', 'no-dead-internal-links'],
+        description: 'Stand-in link rule that reads its target directly',
+        tags: ['links'],
+        parser: 'none',
+        function: (params, onError) => {
+          const target = path.join(path.dirname(params.name), 'setup.md');
+          if (!fs.readFileSync(target, 'utf8').includes('## Install the tools')) {
+            onError({ lineNumber: 3, detail: 'Heading anchor "#install-the-tools" not found' });
+          }
+        }
+      };
+      fs.writeFileSync('setup.md', targetText);
+      fs.writeFileSync('notes.md', ['# Field notes', '', 'Read [the setup](setup.md#install-the-tools) first.', ''].join('\n'));
+      const opts = {
+        files: ['notes.md'],
+        customRules: [opaqueLinkRule],
+        config: { default: false, DL001: true },
+        cache: { enabled: true, location: '.markdownlint-cache' }
+      };
+
+      expect(deadLinkDetails(await cachedLint(opts), 'notes.md')).toEqual([]);
+      fs.writeFileSync('setup.md', targetText.replace('## Install the tools', '## Prepare the tools'));
+      expect(deadLinkDetails(await cachedLint(opts), 'notes.md')).toHaveLength(1);
+    });
+  });
+
   describe('rule version hash', () => {
     test('test_should_store_hash_of_package_sources_and_versions', async () => {
       const filePath = path.join(projectDir, 'clean.md');

@@ -19,7 +19,7 @@ import {
   computeSourceFingerprint,
   readDependencyState
 } from './lint-cache.js';
-import { extractDependencies } from './dependency-tracker.js';
+import noDeadInternalLinks, { onLinkTargetsRead } from '../rules/no-dead-internal-links.js';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -107,6 +107,17 @@ export async function cachedLint(options) {
     // Corrupt cache — proceed with empty store
   }
 
+  // Dependencies come from the files this package's DL001 reports reading. A
+  // different DL001 object, such as a wrapped copy, reports nothing, so its
+  // entries would carry no dependencies: lint without the cache instead.
+  const untrackedLinkRule = customRules.some(rule =>
+    Array.isArray(rule.names) &&
+    (rule.names.includes('DL001') || rule.names.includes('no-dead-internal-links')) &&
+    rule.function !== noDeadInternalLinks.function);
+  if (untrackedLinkRule) {
+    return lint({ ...baseLintOpts, files });
+  }
+
   let ruleVersionHash;
   try {
     ruleVersionHash = computeRuleVersionHash(customRules, getPackageFingerprint());
@@ -131,7 +142,7 @@ export async function cachedLint(options) {
   // absolute path; results stay keyed by the path the caller passed.
   const cachedResults = {};
   const filesToLint = [];
-  /** @type {Map<string, { contentHash: string, dependencyStates: Object<string, string> }>} */
+  /** @type {Map<string, string>} caller's path -> content hash read before the lint */
   const pendingEntries = new Map();
 
   for (const filePath of files) {
@@ -157,37 +168,48 @@ export async function cachedLint(options) {
       continue;
     }
 
-    // Cache miss — needs linting. Record the linked files' states now, before
-    // the lint reads them, so a change made during the lint shows up as a
-    // mismatch on the next run rather than hiding behind a fresh-looking entry.
+    // Cache miss — needs linting
     filesToLint.push(filePath);
-    /** @type {Object<string, string>} */
-    const states = {};
-    for (const dependency of extractDependencies(content, absolutePath)) {
-      states[dependency] = currentState(dependency);
-    }
-    pendingEntries.set(filePath, { contentHash: contentHashValue, dependencyStates: states });
+    pendingEntries.set(filePath, contentHashValue);
   }
 
-  // Lint uncached files
+  // Lint uncached files, collecting the files DL001 reads for each document.
+  // Concurrent runs share the listener set, so targets are merged, never replaced.
+  /** @type {Map<string, Set<string>>} */
+  const linkTargets = new Map();
   let freshResults = {};
   if (filesToLint.length > 0) {
+    const stopListening = onLinkTargetsRead((document, targets) => {
+      const known = linkTargets.get(document) ?? new Set();
+      targets.forEach(target => known.add(target));
+      linkTargets.set(document, known);
+    });
     try {
       freshResults = await lint({ ...baseLintOpts, files: filesToLint });
     } catch (error) {
       // If lint fails, fall back to full lint without cache
       return lint({ ...baseLintOpts, files });
+    } finally {
+      stopListening();
     }
   }
 
-  // Update cache with fresh results, using the hashes read before the lint
-  for (const [filePath, pending] of pendingEntries) {
-    store.set(path.resolve(filePath), {
-      contentHash: pending.contentHash,
+  // Update cache with fresh results. A dependency state not already read for a
+  // hit check is read here, after the lint: a target edited after DL001 read it
+  // and before this read is stored as fresh. The window is the rest of the lint.
+  for (const [filePath, contentHashValue] of pendingEntries) {
+    const absolutePath = path.resolve(filePath);
+    /** @type {Object<string, string>} */
+    const states = {};
+    for (const dependency of linkTargets.get(absolutePath) ?? []) {
+      states[dependency] = currentState(dependency);
+    }
+    store.set(absolutePath, {
+      contentHash: contentHashValue,
       ruleVersionHash,
       configHash: configHashValue,
       results: freshResults[filePath] || [],
-      dependencyStates: pending.dependencyStates,
+      dependencyStates: states,
       timestamp: Date.now()
     });
   }

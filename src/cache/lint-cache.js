@@ -137,8 +137,8 @@ export function readDependencyState(filePath) {
  * @property {string} ruleVersionHash - SHA-256 of the rule source files
  * @property {string} configHash - SHA-256 of the relevant config
  * @property {Array} results - Cached lint results (violations)
- * @property {Object<string, string>} dependencyStates - State of each file this file links to,
- *   keyed by absolute path, as `readDependencyState` reported it before the lint ran
+ * @property {Object<string, string>} dependencyStates - State of each file DL001 read while
+ *   linting this file, keyed by absolute path, as `readDependencyState` reported it
  * @property {number} timestamp - Unix timestamp when entry was created
  */
 
