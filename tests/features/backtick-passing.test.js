@@ -315,7 +315,7 @@ test("autofix preserves trailing whitespace in line (#189)", async () => {
 
   // Verify the fix doesn't eat trailing whitespace
   expect(ruleViolations).toHaveLength(1);
-  expect(ruleViolations[0].fixInfo).toBeDefined();
+  expect(ruleViolations[0].fixInfo).toBeTruthy();
   const fix = ruleViolations[0].fixInfo;
   // The fix should only wrap NODE_ENV in backticks, not affect trailing whitespace
   expect(fix.insertText).toBe("`NODE_ENV`");

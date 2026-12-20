@@ -89,7 +89,7 @@ describe('Round 10 False Positives - Sentence Case Rule', () => {
 
       // Should preserve "Word" when it's part of a product name
       expect(errors).toHaveLength(1);
-      expect(errors[0].fixInfo).toBeDefined();
+      expect(errors[0].fixInfo).toBeTruthy();
       const fixed = applyFixes(content, errors);
       // "Converter" can be lowercased, but "Word" should stay capitalized
       expect(fixed).toMatch(/Word to Markdown/i);
@@ -106,7 +106,7 @@ describe('Round 10 False Positives - Sentence Case Rule', () => {
       const titleCase = '- ✅ **Network Maintenance Scheduled For Sunday, February 23**';
       const errors = await lintWithRule(titleCase, sentenceCaseHeading);
       expect(errors).toHaveLength(1);
-      expect(errors[0].fixInfo).toBeDefined();
+      expect(errors[0].fixInfo).toBeTruthy();
       const fixed = applyFixes(titleCase, errors);
       expect(fixed).toContain('Sunday');
       expect(fixed).not.toContain('sunday');
@@ -120,7 +120,7 @@ describe('Round 10 False Positives - Sentence Case Rule', () => {
       const titleCase = '- ✅ **Update Scheduled For February 23**';
       const errors = await lintWithRule(titleCase, sentenceCaseHeading);
       expect(errors).toHaveLength(1);
-      expect(errors[0].fixInfo).toBeDefined();
+      expect(errors[0].fixInfo).toBeTruthy();
       const fixed = applyFixes(titleCase, errors);
       expect(fixed).toContain('February');
       expect(fixed).not.toContain('february');
@@ -167,7 +167,7 @@ describe('Round 10 False Positives - Sentence Case Rule', () => {
 
       // Should recognize "Claude Code Skills" as a proper noun phrase
       expect(errors).toHaveLength(1);
-      expect(errors[0].fixInfo).toBeDefined();
+      expect(errors[0].fixInfo).toBeTruthy();
       const fixed = applyFixes(content, errors);
       // "overview" should be lowercase, but "Skills" in "Claude Code Skills" should be preserved
       expect(fixed).toContain('overview');
@@ -182,7 +182,7 @@ describe('Round 10 False Positives - Sentence Case Rule', () => {
 
       // Should not capitalize "issue" and "and" mid-phrase
       expect(errors).toHaveLength(1);
-      expect(errors[0].fixInfo).toBeDefined();
+      expect(errors[0].fixInfo).toBeTruthy();
       const fixed = applyFixes(content, errors);
       expect(fixed).not.toMatch(/Issue And PR/);
       expect(fixed).not.toMatch(/Issue and PR/);
