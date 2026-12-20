@@ -4,7 +4,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { execSync } from 'child_process';
+import { execFileSync, execSync } from 'child_process';
 import { lint } from 'markdownlint/promise';
 import { glob } from 'glob';
 import MarkdownIt from 'markdown-it';
@@ -88,8 +88,9 @@ export async function processGitHubRepo(repoName, options) {
   // Validate repo name format and prevent shell injection
   // GitHub repo names can only contain alphanumeric characters, hyphens, underscores, and periods
   const repoNamePattern = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
-  if (!repoNamePattern.test(repoName)) {
-    throw new Error('Invalid repository name. Expected format: owner/repo (alphanumeric characters, hyphens, underscores, and periods only)');
+  // A ".." part would resolve the clone directory outside .tmp/validation-repos.
+  if (!repoNamePattern.test(repoName) || repoName.split('/').includes('..')) {
+    throw new Error('Invalid repository name. Expected format: owner/repo (alphanumeric characters, hyphens, underscores, and periods only; neither part may be "..")');
   }
 
   const [owner, repo] = repoName.split('/');
@@ -103,7 +104,8 @@ export async function processGitHubRepo(repoName, options) {
     } else {
       // Fresh clone using gh CLI
       fs.mkdirSync(path.dirname(tempDir), { recursive: true });
-      execSync('gh repo clone ' + repoName + ' ' + tempDir, { stdio: 'pipe' });
+      // Arguments go to gh as an array, so no shell splits a path that contains spaces.
+      execFileSync('gh', ['repo', 'clone', repoName, tempDir], { stdio: 'pipe' });
     }
   } catch (error) {
     throw new Error('Failed to clone repository ' + repoName + ': ' + error.message, { cause: error });

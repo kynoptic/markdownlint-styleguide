@@ -3,9 +3,11 @@
  * Unit tests for external validation source processor.
  */
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import { fileURLToPath } from 'url';
-import { describe, test, expect, beforeAll, afterAll } from '@jest/globals';
+import { spawnSync } from 'child_process';
+import { fileURLToPath, pathToFileURL } from 'url';
+import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
 import { processLocalFile, processLocalDirectory, processGitHubRepo } from '../../../src/validation/source-processor.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -139,6 +141,76 @@ describe('Source processor', () => {
 
       expect(Array.isArray(results)).toBe(true);
       expect(results.every(r => r.type === 'github')).toBe(true);
+    });
+  });
+
+  describe('processGitHubRepo clone command', () => {
+    let workDir;
+    let binDir;
+    let argvLog;
+
+    beforeEach(() => {
+      // The space in this name is what a shell-built clone command would split on.
+      workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mdsg clone '));
+      binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mdsg-fake-gh-'));
+      argvLog = path.join(binDir, 'argv.txt');
+      // A stand-in gh that writes each argument on its own line, so an argument
+      // split by a shell shows up as extra lines.
+      const fakeGh = path.join(binDir, 'gh');
+      fs.writeFileSync(fakeGh, `#!/bin/sh\nfor arg in "$@"; do printf '%s\\n' "$arg"; done > "${argvLog}"\n`, 'utf8');
+      fs.chmodSync(fakeGh, 0o755);
+    });
+
+    afterEach(() => {
+      fs.rmSync(workDir, { recursive: true, force: true });
+      fs.rmSync(binDir, { recursive: true, force: true });
+    });
+
+    // Setting process.env.PATH inside a test does not reach a child process, because
+    // Jest gives the test its own copy of process.env. The module runs in a child
+    // whose PATH puts the stand-in gh first.
+    const processInChild = (repoName) => {
+      const moduleUrl = pathToFileURL(path.join(__dirname, '../../../src/validation/source-processor.js')).href;
+      const script = `
+        const { processGitHubRepo } = await import(${JSON.stringify(moduleUrl)});
+        try {
+          await processGitHubRepo(${JSON.stringify(repoName)}, { customRules: [] });
+        } catch (error) {
+          console.error(error.message);
+          process.exitCode = 3;
+        }
+      `;
+      return spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+        cwd: workDir,
+        encoding: 'utf8',
+        env: { PATH: `${binDir}${path.delimiter}${process.env.PATH}` },
+        timeout: 30000,
+      });
+    };
+
+    const readArgv = () => fs.readFileSync(argvLog, 'utf8').split('\n').slice(0, -1);
+
+    test('test_should_pass_clone_path_as_one_argument_when_working_directory_has_spaces', () => {
+      const result = processInChild('owner/repo');
+
+      expect(result.status).toBe(0);
+      const clonePath = path.join(fs.realpathSync(workDir), '.tmp', 'validation-repos', 'owner', 'repo');
+      expect(readArgv()).toEqual(['repo', 'clone', 'owner/repo', clonePath]);
+    });
+
+    test.each(['owner/..', '../repo', '../..'])('test_should_reject_name_without_cloning_when_segment_is_parent_directory_%s', (repoName) => {
+      const result = processInChild(repoName);
+
+      expect(result.status).toBe(3);
+      expect(result.stderr).toMatch(/Invalid repository name/);
+      expect(fs.existsSync(argvLog)).toBe(false);
+    });
+
+    test('test_should_clone_when_segment_has_inner_dots_but_is_not_parent_directory', () => {
+      const result = processInChild('owner/re..po');
+
+      expect(result.status).toBe(0);
+      expect(readArgv()).toContain('owner/re..po');
     });
   });
 });
