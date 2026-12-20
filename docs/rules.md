@@ -246,6 +246,8 @@ Checks performed:
 - `EST`/`EDT` matches whether the date falls in daylight saving time.
 - UTC offset matches the stated timezone and date.
 
+A date without a year takes the year of an earlier date on the same line, or `defaultYear` when set; otherwise neither the date nor a time after it is checked, since the weekday depends on a year the text never states.
+
 The numbered date is treated as correct, so the fix changes the weekday, abbreviation, or offset to match it. A time that does not exist on its date (skipped at the spring change) or occurs twice (repeated at the autumn change) is reported without a fix, because only the author knows the intended time.
 
 ## See also

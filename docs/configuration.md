@@ -160,7 +160,7 @@ Fixable: Yes (replace `&` with `and`).
 ## `date-time-consistency` (DTC001)
 
 - `timezone`: string (default: `America/New_York`) — IANA timezone the numbered date is interpreted in.
-- `defaultYear`: number | null (default: `null`) — Year assumed when a date omits it; `null` uses the current year.
+- `defaultYear`: number | null (default: `null`) — Year assumed when a date omits it and no earlier date on the line gives one; with `null`, such a date and any time after it are not checked.
 
 Off by default in the `basic` preset; on in `recommended` and `strict`.
 
