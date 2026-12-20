@@ -172,13 +172,23 @@ See the [rule reference](rules.md) for the validation model and examples.
 
 ## Autofix safety tuning
 
-markdownlint-styleguide uses a three-tier confidence system to determine autofix safety.
+markdownlint-styleguide scores each automatic fix from SC001, BCE001, BU001, and NLA001 for confidence, and the score picks one of three tiers. Every tier reports the violation; the tier decides only what happens to the fix.
 
 | Tier | Default threshold | Behavior |
 |------|-------------------|----------|
-| Auto-fix | >= 0.7 | Applied automatically with `--fix` |
-| Needs review | 0.3 -- 0.7 | Flagged for manual review, not applied |
-| Skip | < 0.3 | Too uncertain, not surfaced |
+| Auto-fix | >= 0.7 | Applied with `--fix` |
+| Needs review | 0.3 -- 0.7 | Not applied; added to the needs-review report |
+| Skip | < 0.3 | Not applied |
+
+The needs-review report lives in the linting process. Read it after a run with `getNeedsReviewReporter()` from the package's main export. BU001 fixes score 0.9 and NLA001 fixes 0.85, so for those two rules the settings below decide whether a fix leaves the auto-fix tier.
+
+Tune each rule with its own `autofixSafety` object. A setting left out keeps its default, so `"autofixSafety": {}` behaves like no setting. An invalid setting is reported as a `Configuration Error` and ignored, and the rule then runs on the defaults.
+
+- `enabled`: boolean (default: true) — `false` turns the scoring off, so every fix the rule builds applies. BCE001 still withholds a fix that would wrap a URL, insert a backtick inside a word, or wrap text that reads as prose.
+- `confidenceThreshold`: number from 0 to 1 (default: 0.7) — Lowest score that applies a fix.
+- `reviewThreshold`: number from 0 to 1 (default: 0.3) — Lowest score that sends a fix to the needs-review report. It may not be above `confidenceThreshold`.
+- `safeWords` and `unsafeWords`: string[] — Raise or lower the score, described below.
+- `alwaysReview` and `neverFlag`: string[] — Send a fix to review, or withhold it, described below.
 
 ### Adjust confidence thresholds
 
@@ -198,12 +208,15 @@ markdownlint-styleguide uses a three-tier confidence system to determine autofix
 
 ### Safe and unsafe words
 
-Both lists nudge the autofix confidence score that picks a fix's tier:
+Both lists nudge the confidence score that picks a fix's tier:
 boosting pushes a fix toward auto-apply, penalizing demotes it toward review.
-Each matches a flagged token by exact, case-insensitive string (not substring),
-and a word may not appear in both lists. Configured `safeWords`, `unsafeWords`,
-`alwaysReview`, and `neverFlag` lists add to the built-in lists rather than
-replacing them; the scalar settings replace their defaults.
+Each matches the text the fix changes by exact, case-insensitive string (not
+substring), and a word may not appear in both lists. That text is the flagged
+token for BCE001, the URL for BU001, and `&` for NLA001; for SC001 it is the
+whole heading or bold label, so a single word matches only a one-word heading.
+Configured `safeWords`, `unsafeWords`, `alwaysReview`, and `neverFlag` lists
+add to the built-in lists rather than replacing them; the scalar settings
+replace their defaults.
 
 - `safeWords` (+0.3): the term is unambiguously code, so apply the fix
   automatically — e.g. tool names like `webpack`.
@@ -225,10 +238,25 @@ replacing them; the scalar settings replace their defaults.
 }
 ```
 
-### Force review or skip specific terms
+### Force review or withhold specific terms
 
-- `alwaysReview`: force matching terms into the needs-review tier regardless of confidence
-- `neverFlag`: suppress matching terms entirely (skip tier)
+Both lists match when the text the fix changes contains the term, ignoring case.
+
+- `alwaysReview`: send the fix to the needs-review report whatever its score.
+- `neverFlag`: withhold the fix and leave it out of the needs-review report. The violation is still reported.
+
+```jsonc
+{
+  "config": {
+    "backtick-code-elements": {
+      "autofixSafety": {
+        "alwaysReview": ["legacy-widget"],
+        "neverFlag": ["example-tool"]
+      }
+    }
+  }
+}
+```
 
 ### Disable safety checks entirely
 
