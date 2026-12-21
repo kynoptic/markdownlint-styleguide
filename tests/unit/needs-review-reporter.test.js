@@ -100,10 +100,16 @@ describe('NeedsReviewReporter', () => {
     });
 
     // A rule that passes no location reports file "unknown" and line 0, so equal keys
-    // there say nothing about whether two items are the same finding.
-    test('test_should_keep_both_items_when_neither_has_a_location', () => {
+    // there say nothing about whether two items are the same finding. Each row lacks
+    // exactly one half of the location, so each guard has to hold on its own.
+    test.each([
+      { case: 'file is "unknown"', file: 'unknown', line: 15 },
+      { case: 'file is missing', file: undefined, line: 15 },
+      { case: 'line is 0', file: 'docs/api.md', line: 0 },
+      { case: 'line is missing', file: 'docs/api.md', line: undefined }
+    ])('test_should_keep_both_items_when_$case', ({ file, line }) => {
       const reporter = new NeedsReviewReporter();
-      const item = { file: 'unknown', line: 0, rule: 'custom', original: 'Go Templates', suggested: 'Go templates', confidence: 0.5 };
+      const item = { file, line, rule: 'custom', original: 'Go Templates', suggested: 'Go templates', confidence: 0.5 };
       reporter.addItem(item);
       reporter.addItem({ ...item });
 
