@@ -19,6 +19,7 @@
   "exports": {
     ".": "./src/index.js",
     "./cache": "./src/cache/cached-lint.js",
+    "./telemetry": "./src/rules/autofix-telemetry.js",
     "./package.json": "./package.json",
     "./recommended-config.jsonc": "./recommended-config.jsonc",
     "./recommended-markdownlint.jsonc": "./recommended-markdownlint.jsonc",

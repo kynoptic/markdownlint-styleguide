@@ -13,6 +13,9 @@ Engineering record — refactors, internal tooling, build changes, ADRs, depende
 - **The validation tool's config loader stops on a malformed config file.** It loaded whatever part of a truncated file parsed, so a run could silently use the wrong sources.
 - **The validation tool checks repo names and clones without a shell.** A space in the working directory split the clone path, and a `..` or leading `-` in a name escaped the clone folder or read as a `gh` option.
 - **Updated `cross-spawn`, `minimatch`, and `semver` to clear the CI security job.** New advisories against these dev-only packages had kept `osv-scanner` failing on `main` since early December.
+- **Four rules resolve `autofixSafety` through one shared helper.** Config validation reports an invalid option and the rule falls back to the defaults, so a typo never switches the safety check off.
+- **Term-table reads go through `lookupTerm`, which checks own properties only.** Bracket reads matched `Object.prototype` members, so `constructor` and `toString` read as known terms.
+- **Telemetry's near-threshold band centers on the auto-fix threshold.** It stayed hard-coded at 0.5 after the threshold moved to 0.7, so its tuning advice described the wrong boundary.
 
 ## [4.1.4] - 2026-11-30
 

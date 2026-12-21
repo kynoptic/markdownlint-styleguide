@@ -8,7 +8,7 @@
 import { createSafeFixInfo } from '../autofix-safety.js';
 import { isAllCapsHeading, prepareTextForValidation, stripLeadingSymbols } from './case-classifier.js';
 import { escapeRegExp } from '../shared-utils.js';
-import { contextualAllCapsTerms } from '../shared-constants.js';
+import { contextualAllCapsTerms, lookupTerm } from '../shared-constants.js';
 import { exemptCodeTokens, isProtectedToken, splitTokenAffixes } from './word-validators.js';
 
 /**
@@ -229,15 +229,15 @@ export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}, opt
     // author's casing, since the checker accepts either form.
     if (isProtectedToken(w, specialCasedTerms, protectAcronymShapes)) {
       firstVisibleWordCased = true;
-      const configured = specialCasedTerms[lowerCore];
-      return configured && !ambiguousTerms[lowerCore] ? lead + configured + trail : w;
+      const configured = lookupTerm(specialCasedTerms, lowerCore);
+      return configured && !lookupTerm(ambiguousTerms, lowerCore) ? lead + configured + trail : w;
     }
 
     // Preserve ambiguous terms - they could be common nouns or proper nouns
     // (e.g., "Word" could be common noun "word" or Microsoft Word)
     // But only preserve if they're already in valid form (capitalized like a proper noun)
     // Don't preserve ALL CAPS or all lowercase - convert those appropriately
-    if (ambiguousTerms[lowerCore]) {
+    if (lookupTerm(ambiguousTerms, lowerCore)) {
       // A deliberately mixed-case proper noun — an internal capital like
       // "qBittorrent" or a leading digit/symbol like "1Password" — must survive
       // --fix verbatim. Plain sentence-casing capitalizes the first character
@@ -279,12 +279,12 @@ export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}, opt
       // Sentence form only: a short all-caps word is already protected in
       // mixed-case text, and in an all-caps span it must be lowercased.
       const isCapitalized = core === core.charAt(0).toUpperCase() + core.slice(1).toLowerCase();
-      if (capitalizedFollowers.has(index) && !specialCasedTerms[lowerCore] && isCapitalized) {
+      if (capitalizedFollowers.has(index) && !lookupTerm(specialCasedTerms, lowerCore) && isCapitalized) {
         return w;
       }
     }
 
-    if (specialCasedTerms[lowerCore]) {
+    if (lookupTerm(specialCasedTerms, lowerCore)) {
       // Contextual ALL_CAPS terms (NOTE, TIP, etc.) should follow normal sentence case
       // unless the word is already ALL_CAPS in the input
       if (contextualAllCapsTerms.has(lowerCore) && core !== core.toUpperCase()) {
@@ -298,7 +298,7 @@ export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}, opt
       if (!firstVisibleWordCased) {
         firstVisibleWordCased = true;
       }
-      return lead + specialCasedTerms[lowerCore] + trail;
+      return lead + lookupTerm(specialCasedTerms, lowerCore) + trail;
     }
 
     if (!firstVisibleWordCased) {
@@ -355,9 +355,10 @@ export function toSentenceCase(text, specialCasedTerms, ambiguousTerms = {}, opt
  * @param {Object} specialCasedTerms - Map of lowercase terms to their proper casing
  * @param {Object} safetyConfig - Safety configuration for autofix
  * @param {Object} [ambiguousTerms={}] - Map of terms that should preserve their original casing
+ * @param {{ file?: string, lineNumber?: number }} [location={}] - Where the heading is, for the needs-review report
  * @returns {object|undefined} Fix information or undefined if no fix available
  */
-export function buildHeadingFix(line, text, specialCasedTerms, safetyConfig, ambiguousTerms = {}) {
+export function buildHeadingFix(line, text, specialCasedTerms, safetyConfig, ambiguousTerms = {}, location = {}) {
   const match = /^(#{1,6})(\s+)(.*)$/.exec(line);
   if (!match) {
     return undefined;
@@ -382,7 +383,7 @@ export function buildHeadingFix(line, text, specialCasedTerms, safetyConfig, amb
     'sentence-case',
     text,
     fixedText,
-    { line },
+    { line, ...location },
     safetyConfig
   );
 }
@@ -397,9 +398,10 @@ export function buildHeadingFix(line, text, specialCasedTerms, safetyConfig, amb
  *   locate the correct occurrence when the same bold text appears multiple times on a line
  * @param {Object} [specialCasedTerms={}] - Map of lowercase terms to their proper casing,
  *   read by the corrupting-fix guard so a configured term is not mistaken for an identifier
+ * @param {{ file?: string, lineNumber?: number }} [location={}] - Where the bold text is, for the needs-review report
  * @returns {object|undefined} Fix information or undefined if no fix available
  */
-export function buildBoldTextFix(line, originalBoldText, fixedBoldText, safetyConfig, startIndex = 0, specialCasedTerms = {}) {
+export function buildBoldTextFix(line, originalBoldText, fixedBoldText, safetyConfig, startIndex = 0, specialCasedTerms = {}, location = {}) {
   // Use literal string search (indexOf) — no regex escaping needed
   const boldPattern = `**${originalBoldText}**`;
   const boldIndex = line.indexOf(boldPattern, startIndex);
@@ -423,7 +425,7 @@ export function buildBoldTextFix(line, originalBoldText, fixedBoldText, safetyCo
     'sentence-case',
     originalBoldText,
     fixedBoldText,
-    { line },
+    { line, ...location },
     safetyConfig
   );
 }

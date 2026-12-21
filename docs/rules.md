@@ -20,6 +20,8 @@ Rules that scan line by line share one helper, so none of them reports text insi
 
 When a rule cannot be sure its automatic fix is safe, it still reports the violation but attaches no fix, so `--fix` leaves that line as written. The [withheld-fix decision](adr/adr-007-withhold-uncertain-autofixes.md) explains why the rules decline rather than repair.
 
+SC001, BCE001, BU001, and NLA001 also score each fix for confidence. A fix that scores below the auto-fix threshold, 0.7 by default, is withheld the same way and may go to the needs-review report; the [autofix safety settings](configuration.md#autofix-safety-tuning) describe the tiers and how to tune them per rule.
+
 ## `sentence-case-heading` (SC001)
 
 Flag ATX headings and bold list-item labels that are not in sentence case: first word capitalized, everything else lowercase unless it is a configured acronym or proper noun.

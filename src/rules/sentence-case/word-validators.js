@@ -15,6 +15,7 @@ import {
   casingTerms,
   mcMacNamePattern,
   contextualAllCapsTerms,
+  lookupTerm,
   UPPERCASE_WORD_REGEX
 } from '../shared-constants.js';
 
@@ -119,7 +120,7 @@ function isMixedCaseUnderscoreIdentifier(word, specialCasedTerms) {
       sawIdentifierSegment = true;
       continue;
     }
-    if (UPPERCASE_WORD_REGEX.test(segment) && specialCasedTerms[segment.toLowerCase()] === segment) {
+    if (UPPERCASE_WORD_REGEX.test(segment) && lookupTerm(specialCasedTerms, segment.toLowerCase()) === segment) {
       sawIdentifierSegment = true;
     }
   }
@@ -331,7 +332,7 @@ export function splitTokenAffixes(token) {
  * @returns {string|undefined} The configured casing, or undefined when unconfigured.
  */
 export function fixerConfiguredCasing(token, specialCasedTerms) {
-  return specialCasedTerms[splitTokenAffixes(token).core.toLowerCase()];
+  return lookupTerm(specialCasedTerms, splitTokenAffixes(token).core.toLowerCase());
 }
 
 /**
@@ -450,7 +451,7 @@ export function isAcceptableHyphenatedCompound(word, specialCasedTerms) {
     if (segment === segment.toLowerCase()) {
       continue;
     }
-    const configured = specialCasedTerms[segment.toLowerCase()];
+    const configured = lookupTerm(specialCasedTerms, segment.toLowerCase());
     if (configured && segment === configured) {
       sawConfiguredOrAcronym = true;
       continue;
@@ -479,10 +480,10 @@ export function isAcceptableHyphenatedCompound(word, specialCasedTerms) {
 export function validateFirstWord(firstWord, firstIndex, phraseIgnore, specialCasedTerms, headingText, hadLeadingEmoji, ambiguousTerms = {}) {
   const firstWordLower = firstWord.toLowerCase();
   const firstWordForLookup = firstWord.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-  const expectedFirstWordCasing = specialCasedTerms[firstWordLower];
+  const expectedFirstWordCasing = lookupTerm(specialCasedTerms, firstWordLower);
 
   // Skip ambiguous terms - words that could be either common nouns or proper nouns (e.g., "go", "rust", "word")
-  if (ambiguousTerms[firstWordLower] || ambiguousTerms[firstWordForLookup]) {
+  if (lookupTerm(ambiguousTerms, firstWordLower) || lookupTerm(ambiguousTerms, firstWordForLookup)) {
     return { isValid: true };
   }
 
@@ -585,21 +586,21 @@ export function validateFirstWord(firstWord, firstIndex, phraseIgnore, specialCa
     const slashParts = firstWord.split('/');
     const allPartsKnown = slashParts.every(part => {
       const partLower = part.toLowerCase();
-      return specialCasedTerms[partLower] !== undefined;
+      return lookupTerm(specialCasedTerms, partLower) !== undefined;
     });
 
     if (allPartsKnown) {
       // All parts are known terms - check each has correct casing
       const allCorrectlyCased = slashParts.every(part => {
         const partLower = part.toLowerCase();
-        const expected = specialCasedTerms[partLower];
+        const expected = lookupTerm(specialCasedTerms, partLower);
         return part === expected;
       });
 
       if (!allCorrectlyCased) {
         const expectedCasing = slashParts.map(part => {
           const partLower = part.toLowerCase();
-          return specialCasedTerms[partLower] || part;
+          return lookupTerm(specialCasedTerms, partLower) || part;
         }).join('/');
         return {
           isValid: false,
@@ -612,7 +613,7 @@ export function validateFirstWord(firstWord, firstIndex, phraseIgnore, specialCa
   } else {
     // Check for hyphenated terms
     const hyphenBase = firstWordLower.split('-')[0];
-    const hyphenExpected = specialCasedTerms[hyphenBase];
+    const hyphenExpected = lookupTerm(specialCasedTerms, hyphenBase);
 
     if (hyphenExpected) {
       // A pure kebab-case identifier (e.g. "claude-code") takes precedence over
@@ -675,7 +676,7 @@ export function validateFirstWord(firstWord, firstIndex, phraseIgnore, specialCa
         const restValid = segs.slice(1).every((seg) => {
           if (seg === '') return false;
           if (seg === seg.toLowerCase()) return true;
-          const configured = specialCasedTerms[seg.toLowerCase()];
+          const configured = lookupTerm(specialCasedTerms, seg.toLowerCase());
           if (configured && seg === configured) return true;
           return isAcronym(seg);
         });
@@ -735,10 +736,10 @@ export function validateSubsequentWords(words, startIndex, phraseIgnore, special
     const wordLower = word.toLowerCase();
     // Strip punctuation for lookup in specialCasedTerms
     const wordForLookup = word.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-    const expectedWordCasing = specialCasedTerms[wordLower] || specialCasedTerms[wordForLookup];
+    const expectedWordCasing = lookupTerm(specialCasedTerms, wordLower) || lookupTerm(specialCasedTerms, wordForLookup);
 
     // Skip ambiguous terms - words that could be either common nouns or proper nouns (e.g., "go", "rust", "word")
-    if (ambiguousTerms[wordLower] || ambiguousTerms[wordForLookup]) {
+    if (lookupTerm(ambiguousTerms, wordLower) || lookupTerm(ambiguousTerms, wordForLookup)) {
       continue;
     }
 
@@ -879,7 +880,7 @@ export function validateSubsequentWords(words, startIndex, phraseIgnore, special
       // Check if first part is a known special term (e.g., "Codex-compatible", "Claude-based")
       // If so, validate the hyphenated word has correct casing: special term + lowercase suffix
       const firstPartLower = parts[0].toLowerCase();
-      const expectedFirstPart = specialCasedTerms[firstPartLower];
+      const expectedFirstPart = lookupTerm(specialCasedTerms, firstPartLower);
       if (expectedFirstPart && parts.length > 1) {
         // First part is a product name or special term
         if (parts[0] === expectedFirstPart && parts.slice(1).every(p => p === p.toLowerCase())) {

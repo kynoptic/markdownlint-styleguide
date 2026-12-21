@@ -9,7 +9,7 @@
  */
 
 import { isAcronym } from '../shared-heuristics.js';
-import { UNICODE_UPPERCASE_REGEX, contextualAllCapsTerms } from '../shared-constants.js';
+import { UNICODE_UPPERCASE_REGEX, contextualAllCapsTerms, lookupTerm } from '../shared-constants.js';
 import { isAcceptableHyphenatedCompound, isExemptCodeToken, validateFirstWord } from './word-validators.js';
 import {
   findFirstValidationWord,
@@ -70,10 +70,10 @@ export function performBoldTextValidation(words, cleanedText, hadLeadingEmoji, s
     const wordLower = word.toLowerCase();
     // Strip punctuation for lookup in specialCasedTerms
     const wordForLookup = word.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-    const expectedWordCasing = specialCasedTerms[wordLower] || specialCasedTerms[wordForLookup];
+    const expectedWordCasing = lookupTerm(specialCasedTerms, wordLower) || lookupTerm(specialCasedTerms, wordForLookup);
 
     // Skip ambiguous terms - words that could be either common nouns or proper nouns (e.g., "go", "rust", "word")
-    if (ambiguousTerms[wordLower] || ambiguousTerms[wordForLookup]) {
+    if (lookupTerm(ambiguousTerms, wordLower) || lookupTerm(ambiguousTerms, wordForLookup)) {
       continue;
     }
 

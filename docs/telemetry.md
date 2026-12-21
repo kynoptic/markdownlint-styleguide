@@ -6,16 +6,16 @@ Autofix telemetry exposes safety heuristic performance, revealing which heuristi
 
 ## Enabling telemetry
 
-Telemetry is disabled by default with zero performance overhead. Initialize telemetry in your linting workflow to enable it:
+Telemetry is disabled by default with zero performance overhead. Initialize telemetry in your linting workflow to enable it. Import it from `markdownlint-styleguide/telemetry`, the module the rules record into:
 
 ```javascript
-import { initTelemetry } from 'markdownlint-styleguide/src/rules/autofix-telemetry.js';
+import fs from 'node:fs';
+import { initTelemetry } from 'markdownlint-styleguide/telemetry';
 
 // Enable telemetry
 const telemetry = initTelemetry({
   enabled: true,
-  verbose: false, // Set to true for detailed decision logs
-  outputFile: './telemetry-output.json' // Optional: write to file
+  verbose: false // Set to true for detailed decision logs
 });
 
 // Run your linting...
@@ -32,7 +32,6 @@ fs.writeFileSync('./telemetry.json', jsonData);
 
 - `enabled` (boolean): Toggle telemetry collection. Default: `false`
 - `verbose` (boolean): Include individual decision details in console output. Default: `false`
-- `outputFile` (string): Path for JSON output file (optional)
 
 ## What telemetry captures
 
@@ -108,7 +107,7 @@ Disabled telemetry adds zero overhead. Enabled telemetry costs ~100 bytes per de
 ### Global functions
 
 ```javascript
-import { initTelemetry, getTelemetry, resetTelemetry } from '...';
+import { initTelemetry, getTelemetry, resetTelemetry } from 'markdownlint-styleguide/telemetry';
 
 // Initialize global instance
 initTelemetry({ enabled: true });

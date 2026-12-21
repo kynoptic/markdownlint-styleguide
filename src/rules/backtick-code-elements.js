@@ -11,11 +11,12 @@ import {
   camelCaseExemptions,
   mcMacNamePattern
 } from './shared-constants.js';
-import { createSafeFixInfo } from './autofix-safety.js';
+import { createSafeFixInfo, resolveAutofixSafetyConfig } from './autofix-safety.js';
 import {
   validateStringArray,
   validateBoolean,
   validateConfig,
+  validateAutofixSafetyOption,
   logValidationErrors,
   createMarkdownlintLogger
 } from './config-validation.js';
@@ -68,7 +69,8 @@ function backtickCodeElements(params, onError) {
     ignoredTerms: validateStringArray,
     skipCodeBlocks: validateBoolean,
     skipMathBlocks: validateBoolean,
-    detectPascalCase: validateBoolean
+    detectPascalCase: validateBoolean,
+    autofixSafety: validateAutofixSafetyOption
   };
 
   const validationResult = validateConfig(config, configSchema, 'backtick-code-elements');
@@ -84,6 +86,7 @@ function backtickCodeElements(params, onError) {
   const skipMathBlocks = typeof config.skipMathBlocks === 'boolean' ? config.skipMathBlocks : true;
   // PascalCase detection is OFF by default due to high false positive rate with brand names
   const detectPascalCase = typeof config.detectPascalCase === 'boolean' ? config.detectPascalCase : false;
+  const safetyConfig = resolveAutofixSafetyConfig(config.autofixSafety, validationResult.errors);
 
   // Combine default ignored terms with user-provided ones
   const allIgnoredTerms = new Set([...ignoredTerms, ...userIgnoredTerms]);
@@ -509,7 +512,8 @@ function backtickCodeElements(params, onError) {
             'backtick',
             fullMatch,
             `\`${fullMatch}\``,
-            { type: 'shell-command', line, file: params.name, lineNumber }
+            { type: 'shell-command', line, file: params.name, lineNumber },
+            safetyConfig
           );
           
           onError({
@@ -532,7 +536,8 @@ function backtickCodeElements(params, onError) {
             'backtick',
             fullMatch,
             `\`${fullMatch}\``,
-            { type: 'code-element', line, file: params.name, lineNumber }
+            { type: 'code-element', line, file: params.name, lineNumber },
+            safetyConfig
           );
           
           onError({

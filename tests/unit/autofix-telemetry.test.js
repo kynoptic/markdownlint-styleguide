@@ -5,7 +5,8 @@
  * Tests telemetry data collection, formatting, and performance characteristics.
  */
 
-import { AutofixTelemetry } from '../../src/rules/autofix-telemetry.js';
+import { AutofixTelemetry, initTelemetry, resetTelemetry } from '../../src/rules/autofix-telemetry.js';
+import { THREE_TIER_THRESHOLDS, createSafeFixInfo } from '../../src/rules/autofix-safety.js';
 
 describe('AutofixTelemetry', () => {
   describe('Telemetry collection', () => {
@@ -307,8 +308,8 @@ describe('AutofixTelemetry', () => {
           rule: 'test-rule',
           original: `test${i}`,
           fixed: `\`test${i}\``,
-          confidence: 0.48 + (i * 0.01), // Range from 0.48 to 0.57
-          applied: i >= 2 // Applied when confidence >= 0.5
+          confidence: 0.68 + (i * 0.01), // Range from 0.68 to 0.77
+          applied: i >= 2 // Applied when confidence >= 0.7
         });
       }
       
@@ -386,14 +387,39 @@ describe('AutofixTelemetry', () => {
     });
   });
 
-  describe('File output', () => {
-    test('should_support_file_path_configuration_when_writing', () => {
-      const telemetry = new AutofixTelemetry({ 
-        enabled: true,
-        outputFile: '/tmp/telemetry-test.json'
-      });
-      
-      expect(telemetry.config.outputFile).toBe('/tmp/telemetry-test.json');
+  describe('Decision location', () => {
+    afterEach(() => {
+      initTelemetry({ enabled: false });
+      resetTelemetry();
+    });
+
+    // Both paths withhold a backtick fix before the tier decision and record their own decision.
+    test.each([
+      ['corrupting fix', 'https://example.com', 'See https://example.com today'],
+      ['prose word', 'and', 'cats and dogs']
+    ])('test_should_record_line_number_when_backtick_fix_is_withheld_as_%s', (_path, original, line) => {
+      const telemetry = initTelemetry({ enabled: true });
+      const fixed = `\`${original}\``;
+
+      createSafeFixInfo({ editColumn: 1, deleteCount: original.length, insertText: fixed }, 'backtick', original, fixed, { line, file: 'guide.md', lineNumber: 3 });
+
+      expect(telemetry.getData().decisions).toEqual([
+        expect.objectContaining({ original, applied: false, file: 'guide.md', line: 3 })
+      ]);
+    });
+  });
+
+  describe('Near-threshold band', () => {
+    test('test_should_center_near_threshold_band_on_auto_fix_threshold_when_analyzing', () => {
+      const telemetry = new AutofixTelemetry({ enabled: true });
+      // 0.66-0.74 sit within 0.05 of the 0.7 auto-fix threshold; 0.5 and 0.55 do not.
+      for (const confidence of [0.5, 0.55, 0.66, 0.68, 0.7, 0.72, 0.74]) {
+        telemetry.recordDecision({ rule: 'test-rule', original: 'x', confidence, applied: confidence >= 0.7 });
+      }
+
+      const { thresholdRecommendations } = telemetry.getInsights();
+      expect(thresholdRecommendations.currentThreshold).toBe(THREE_TIER_THRESHOLDS.autoFix);
+      expect(thresholdRecommendations.nearThresholdCount).toBe(5);
     });
   });
 });

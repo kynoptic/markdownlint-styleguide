@@ -106,6 +106,7 @@ flowchart TD
 - `acronyms`: string[] — Acronyms that must be uppercase. The lowercase or mixed-case form is flagged and fixed to the configured uppercase form (e.g. `cefr` → `CEFR`).
 - `properNouns`: string[] — Proper nouns whose capitalized form is allowed. The lowercase common-word homograph is **not** flagged, so adding `Craft` permits both `Craft` and the everyday word `craft`.
 - `ignoreAfterEmoji`: boolean (default: false) — Check only the text before the first emoji in a heading or bold label, for status markers such as `## Release plan 🚧 Waiting On Review`. An emoji inside a code span does not count.
+- `autofixSafety`: object — Scores that decide which fixes apply, go to review, or are withheld; see [autofix safety tuning](#autofix-safety-tuning).
 - Deprecated: `specialTerms` — Alias for `properNouns`; existing configs keep working. `technicalTerms` is also deprecated. Prefer `acronyms` for terms that must be uppercase and `properNouns` for terms that merely allow a capitalized form.
 
 Configured `acronyms` and `properNouns` add to the built-in dictionary rather than replacing it, and both count when the rule decides whether an underscore name such as `IO_Error` is a code identifier.
@@ -120,6 +121,7 @@ Defaults: The built-in dictionary holds official product and brand names (`GitHu
 - `skipCodeBlocks`: boolean (default: true) — Skip fenced/indented code blocks.
 - `skipMathBlocks`: boolean (default: true) — Skip LaTeX `$$` math blocks.
 - `detectPascalCase`: boolean (default: false) — Flag PascalCase identifiers as code. Opt-in because brand names (`GitHub`, `PowerPoint`) are PascalCase and would otherwise be false positives.
+- `autofixSafety`: object — Scores that decide which fixes apply, go to review, or are withheld; see [autofix safety tuning](#autofix-safety-tuning).
 
 Fixable: Yes.
 
@@ -128,6 +130,7 @@ Fixable: Yes.
 ## `no-bare-url` (BU001)
 
 - `allowedDomains`: string[] — Domains exempt from bare URL reporting.
+- `autofixSafety`: object — Scores that decide which fixes apply, go to review, or are withheld; see [autofix safety tuning](#autofix-safety-tuning).
 
 Fixable: Yes (wrap in `<...>`). The rule scans raw text, so it needs no markdown-it `linkify` setting.
 
@@ -152,6 +155,7 @@ Fixable: No.
 - `exceptions`: string[] — Phrases where `&` is allowed (e.g., `R&D`), added to the defaults `R&D`, `Q&A`, `M&A`, `S&P`, and `AT&T`. Only the ampersand inside a listed phrase is exempt; another ampersand on the same line is still reported.
 - `skipCodeBlocks`: boolean (default: true) — Skip fenced/indented code blocks.
 - `skipInlineCode`: boolean (default: true) — Skip inline code spans.
+- `autofixSafety`: object — Scores that decide which fixes apply, go to review, or are withheld; see [autofix safety tuning](#autofix-safety-tuning).
 
 Fixable: Yes (replace `&` with `and`).
 
@@ -172,13 +176,23 @@ See the [rule reference](rules.md) for the validation model and examples.
 
 ## Autofix safety tuning
 
-markdownlint-styleguide uses a three-tier confidence system to determine autofix safety.
+markdownlint-styleguide scores each automatic fix from SC001, BCE001, BU001, and NLA001 for confidence, and the score picks one of three tiers. Every tier reports the violation; the tier decides only what happens to the fix.
 
 | Tier | Default threshold | Behavior |
 |------|-------------------|----------|
-| Auto-fix | >= 0.7 | Applied automatically with `--fix` |
-| Needs review | 0.3 -- 0.7 | Flagged for manual review, not applied |
-| Skip | < 0.3 | Too uncertain, not surfaced |
+| Auto-fix | >= 0.7 | Applied with `--fix` |
+| Needs review | 0.3 -- 0.7 | Not applied; added to the needs-review report |
+| Skip | < 0.3 | Not applied |
+
+The needs-review report lives in the linting process. Read it after a run with `getNeedsReviewReporter()` from the package's main export. BU001 fixes score 0.9 and NLA001 fixes 0.85, so for those two rules the settings below decide whether a fix leaves the auto-fix tier.
+
+Tune each rule with its own `autofixSafety` object. A setting left out keeps its default, so `"autofixSafety": {}` behaves like no setting. An invalid setting is reported as a `Configuration Error` and ignored, and the rule then runs on the defaults.
+
+- `enabled`: boolean (default: true) — `false` turns the scoring off, so every fix the rule builds applies. BCE001 still withholds a fix that would wrap a URL, insert a backtick inside a word, or wrap text that reads as prose.
+- `confidenceThreshold`: number from 0 to 1 (default: 0.7) — Lowest score that applies a fix.
+- `reviewThreshold`: number from 0 to 1 (default: 0.3) — Lowest score that sends a fix to the needs-review report. It may not be above `confidenceThreshold`.
+- `safeWords` and `unsafeWords`: string[] — Raise or lower the score, described below.
+- `alwaysReview` and `neverFlag`: string[] — Send a fix to review, or withhold it, described below.
 
 ### Adjust confidence thresholds
 
@@ -198,19 +212,10 @@ markdownlint-styleguide uses a three-tier confidence system to determine autofix
 
 ### Safe and unsafe words
 
-Both lists nudge the autofix confidence score that picks a fix's tier:
-boosting pushes a fix toward auto-apply, penalizing demotes it toward review.
-Each matches a flagged token by exact, case-insensitive string (not substring),
-and a word may not appear in both lists. Configured `safeWords`, `unsafeWords`,
-`alwaysReview`, and `neverFlag` lists add to the built-in lists rather than
-replacing them; the scalar settings replace their defaults.
+Both lists nudge the confidence score that picks a fix's tier: boosting pushes a fix toward auto-apply, penalizing demotes it toward review. Each matches the text the fix changes by exact, case-insensitive string (not substring), and a word may not appear in both lists. That text is the flagged token for BCE001, the URL for BU001, and `&` for NLA001; for SC001 it is the whole heading or bold label, so a single word matches only a one-word heading. Configured `safeWords`, `unsafeWords`, `alwaysReview`, and `neverFlag` lists add to the built-in lists rather than replacing them; the scalar settings replace their defaults.
 
-- `safeWords` (+0.3): the term is unambiguously code, so apply the fix
-  automatically — e.g. tool names like `webpack`.
-- `unsafeWords` (-0.5): the term is a homograph that is often ordinary prose
-  (`spring`, `rust`, `swift`), so route the fix to needs-review instead of
-  guessing. This tilts toward caution; it does not veto the fix. To suppress or
-  always-review a term outright, use `neverFlag` or `alwaysReview` below.
+- `safeWords` (+0.3): the term is unambiguously code, so apply the fix automatically — e.g. tool names like `webpack`.
+- `unsafeWords` (-0.5): the term is a homograph that is often ordinary prose (`spring`, `rust`, `swift`), so route the fix to needs-review instead of guessing. This tilts toward caution; it does not veto the fix. To suppress or always-review a term outright, use `neverFlag` or `alwaysReview` below.
 
 ```jsonc
 {
@@ -225,10 +230,25 @@ replacing them; the scalar settings replace their defaults.
 }
 ```
 
-### Force review or skip specific terms
+### Force review or withhold specific terms
 
-- `alwaysReview`: force matching terms into the needs-review tier regardless of confidence
-- `neverFlag`: suppress matching terms entirely (skip tier)
+Both lists match when the text the fix changes contains the term, ignoring case.
+
+- `alwaysReview`: send the fix to the needs-review report whatever its score.
+- `neverFlag`: withhold the fix and leave it out of the needs-review report. The violation is still reported.
+
+```jsonc
+{
+  "config": {
+    "backtick-code-elements": {
+      "autofixSafety": {
+        "alwaysReview": ["legacy-widget"],
+        "neverFlag": ["example-tool"]
+      }
+    }
+  }
+}
+```
 
 ### Disable safety checks entirely
 

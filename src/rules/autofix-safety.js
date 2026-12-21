@@ -6,7 +6,7 @@
  */
 
 import { getTelemetry } from './autofix-telemetry.js';
-import { ambiguousTerms } from './shared-constants.js';
+import { ambiguousTerms, lookupTerm } from './shared-constants.js';
 import { getNeedsReviewReporter } from '../cli/needs-review-reporter.js';
 import { calculateSentenceCaseConfidence, calculateBacktickConfidence, analyzeCodeVsNaturalLanguage } from './autofix-confidence.js';
 
@@ -73,11 +73,11 @@ export function mergeAutofixSafetyConfig(overrides) {
 
   const merged = { ...DEFAULT_SAFETY_CONFIG };
 
-  // Scalar overrides
-  if (overrides.enabled !== undefined) merged.enabled = overrides.enabled;
-  if (overrides.confidenceThreshold !== undefined) merged.confidenceThreshold = overrides.confidenceThreshold;
-  if (overrides.reviewThreshold !== undefined) merged.reviewThreshold = overrides.reviewThreshold;
-  if (overrides.requireManualReview !== undefined) merged.requireManualReview = overrides.requireManualReview;
+  // Scalar overrides. Config validation accepts null as unset, so null keeps the default.
+  if (overrides.enabled != null) merged.enabled = overrides.enabled;
+  if (overrides.confidenceThreshold != null) merged.confidenceThreshold = overrides.confidenceThreshold;
+  if (overrides.reviewThreshold != null) merged.reviewThreshold = overrides.reviewThreshold;
+  if (overrides.requireManualReview != null) merged.requireManualReview = overrides.requireManualReview;
 
   // Array fields: concatenate with defaults, deduplicate
   const mergeArrays = (defaults, additions) => {
@@ -91,6 +91,22 @@ export function mergeAutofixSafetyConfig(overrides) {
   merged.neverFlag = mergeArrays(DEFAULT_SAFETY_CONFIG.neverFlag, overrides.neverFlag);
 
   return merged;
+}
+
+/**
+ * Resolve a rule's `autofixSafety` option into the config passed to `createSafeFixInfo`.
+ * The rule validates the option once, with `validateAutofixSafetyOption` in its
+ * config schema, and passes its validation errors here: an invalid option is
+ * reported there and ignored here, so the rule falls back to the defaults.
+ * @param {unknown} option - The rule's `autofixSafety` value
+ * @param {{ field: string }[]} validationErrors - The rule's config validation errors
+ * @returns {AutofixSafetyConfig} Merged configuration
+ */
+export function resolveAutofixSafetyConfig(option, validationErrors) {
+  const invalid = validationErrors.some(
+    (error) => error.field === 'autofixSafety' || error.field.startsWith('autofixSafety.')
+  );
+  return mergeAutofixSafetyConfig(invalid ? undefined : /** @type {Partial<AutofixSafetyConfig>} */ (option));
 }
 
 /**
@@ -150,8 +166,8 @@ function detectAmbiguity(text) {
 
   for (const word of words) {
     const cleanWord = word.replace(/[^a-z]/g, '');
-    if (ambiguousTerms[cleanWord]) {
-      const termInfo = ambiguousTerms[cleanWord];
+    const termInfo = lookupTerm(ambiguousTerms, cleanWord);
+    if (termInfo) {
 
       // Determine ambiguity type based on the reason
       let type = 'proper-noun-or-common';
@@ -421,7 +437,7 @@ export function createSafeFixInfo(originalFixInfo, ruleType, original, fixed, co
         reason: corruption.reason,
         heuristics: safetyCheck.heuristics,
         file: context.file,
-        line: context.line
+        line: context.lineNumber
       });
       return null;
     }
@@ -445,7 +461,7 @@ export function createSafeFixInfo(originalFixInfo, ruleType, original, fixed, co
         reason: 'Advanced analysis indicates not code (confidence < 0.3)',
         heuristics: safetyCheck.heuristics,
         file: context.file,
-        line: context.line
+        line: context.lineNumber
       });
 
       return null;
@@ -468,7 +484,7 @@ export function createSafeFixInfo(originalFixInfo, ruleType, original, fixed, co
     heuristics: safetyCheck.heuristics,
     ambiguityInfo: safetyCheck.ambiguityInfo,
     file: context.file,
-    line: context.line
+    line: context.lineNumber
   });
 
   // Record needs-review items to the global reporter
@@ -477,6 +493,7 @@ export function createSafeFixInfo(originalFixInfo, ruleType, original, fixed, co
     reporter.addItem({
       file: context.file || 'unknown',
       line: context.lineNumber || 0,
+      column: originalFixInfo.editColumn,
       rule: ruleType,
       original,
       suggested: fixed,
