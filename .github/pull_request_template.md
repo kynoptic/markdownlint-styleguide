@@ -1,4 +1,6 @@
 <!--
+Distributed from a shared template: change the source, not this copy.
+
 PR title guidance: Summarize the solution, not the problem
 Use clear, solution-oriented title describing what the commits accomplish
 Example: "Add input validation for empty usernames"

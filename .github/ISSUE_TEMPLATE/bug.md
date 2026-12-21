@@ -35,7 +35,7 @@ behavior-change field either: bugs restore behavior, they don't create it.
 
 ## Fix vs. workaround
 
-- **Fix**: <the real repair>
+- **Fix**: <the proper repair>
 - **Workaround**: <what unblocks the person today, or "none">
 
 <!-- Keeps the cheap option visible next to the expensive one. -->
