@@ -10,9 +10,12 @@ jobs:
     steps:
       - name: Check for bypass label
         id: bypass
+        env:
+          LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
         run: |
-          LABELS='${{ toJson(github.event.pull_request.labels.*.name) }}'
-          if echo "$LABELS" | grep -q 'skip-checklist'; then
+          # Match the quoted JSON element so a label merely containing the
+          # word (no-skip-checklist) does not bypass the gate.
+          if echo "$LABELS" | grep -qF '"skip-checklist"'; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
