@@ -29,4 +29,9 @@ export default {
     // their timing measurements past the thresholds and flakes the pre-push gate.
     '/tests/performance/',
   ],
+
+  // Keep nested worktrees out of the module map as well. Each one holds its own
+  // package.json, so a test that imports `markdownlint-styleguide` by name would
+  // find two packages with that name and fail to run.
+  modulePathIgnorePatterns: ['<rootDir>/.claude/worktrees/'],
 };
