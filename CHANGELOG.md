@@ -25,6 +25,7 @@ User-facing changes — new capabilities, behavior changes, fixes that affected 
 - **The casing rules treat words like "constructor" as ordinary words.** They were kept capitalized as if they were known product names.
 - **Telemetry imports from `markdownlint-styleguide/telemetry`, as the docs show.** Its threshold advice now centers on the 0.7 auto-fix threshold, and each recorded decision carries its line number.
 - **The needs-review report no longer repeats findings from an unchanged file.** Editors and watch processes that lint the same file again used to add every item a second time.
+- **The needs-review report shows each finding's column.** Two withheld fixes on one line, such as a pair of `&` characters, no longer look alike.
 
 ## [4.1.4] - 2026-11-30
 

@@ -308,6 +308,28 @@ describe('formatTextReport', () => {
     expect(text).toContain('docs/api.md:15');
     expect(text).toContain('README.md:42');
   });
+
+  test('test_should_show_the_column_when_the_item_has_one', () => {
+    const reporter = new NeedsReviewReporter();
+    const item = { file: 'docs/guide.md', line: 8, rule: 'no-literal-ampersand', original: '&', suggested: 'and', confidence: 0.5 };
+    reporter.addItem({ ...item, column: 6 });
+    reporter.addItem({ ...item, column: 19 });
+
+    const text = formatTextReport(reporter);
+
+    expect(text).toContain('  docs/guide.md:8:6 - "&"');
+    expect(text).toContain('  docs/guide.md:8:19 - "&"');
+  });
+
+  test('test_should_show_file_and_line_only_when_the_item_has_no_column', () => {
+    const reporter = new NeedsReviewReporter();
+    reporter.addItem({ file: 'docs/api.md', line: 15, rule: 'sentence-case-heading', original: 'Word Processing', suggested: 'Word processing', confidence: 0.45 });
+
+    const text = formatTextReport(reporter);
+
+    expect(text).toContain('  docs/api.md:15 - "Word Processing"');
+    expect(text).not.toContain('undefined');
+  });
 });
 
 describe('formatJsonReport', () => {
@@ -457,5 +479,25 @@ describe('formatJsonReport', () => {
 
     expect(parsed.byRule).toBeDefined();
     expect(parsed.byRule['sentence-case-heading']).toHaveLength(2);
+  });
+
+  test('test_should_give_the_column_in_the_item_and_its_apply_step', () => {
+    const reporter = new NeedsReviewReporter();
+    reporter.addItem({ file: 'docs/guide.md', line: 8, column: 19, rule: 'no-literal-ampersand', original: '&', suggested: 'and', confidence: 0.5 });
+
+    const item = JSON.parse(formatJsonReport(reporter)).needsReview[0];
+
+    expect(item.column).toBe(19);
+    expect(item.action.howToApply).toBe('In docs/guide.md, line 8, column 19: replace "&" with "and"');
+  });
+
+  test('test_should_leave_the_column_out_when_the_item_has_none', () => {
+    const reporter = new NeedsReviewReporter();
+    reporter.addItem({ file: 'docs/api.md', line: 15, rule: 'sentence-case-heading', original: 'Word Processing', suggested: 'Word processing', confidence: 0.45 });
+
+    const item = JSON.parse(formatJsonReport(reporter)).needsReview[0];
+
+    expect(item).not.toHaveProperty('column');
+    expect(item.action.howToApply).toBe('In docs/api.md, line 15: replace "Word Processing" with "Word processing"');
   });
 });

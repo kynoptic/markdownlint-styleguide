@@ -145,6 +145,16 @@ export class NeedsReviewReporter {
 }
 
 /**
+ * Format an item's location as `file:line`, or `file:line:column` when the item has a
+ * column. Columns start at 1, so a missing or zero column means none was recorded.
+ * @param {NeedsReviewItem} item - Needs-review item
+ * @returns {string} Location string
+ */
+function formatLocation(item) {
+  return item.column ? `${item.file}:${item.line}:${item.column}` : `${item.file}:${item.line}`;
+}
+
+/**
  * Format a text report for human consumption.
  * @param {NeedsReviewReporter} reporter - Reporter instance
  * @returns {string} Formatted text report
@@ -177,7 +187,7 @@ export function formatTextReport(reporter) {
     output += `${rule} (${items.length} ${ruleItemWord}):\n`;
 
     for (const item of items) {
-      output += `  ${item.file}:${item.line} - "${item.original}"\n`;
+      output += `  ${formatLocation(item)} - "${item.original}"\n`;
       output += `    -> Suggested: "${item.suggested}"\n`;
 
       if (item.ambiguityInfo && item.ambiguityInfo.reason) {
@@ -236,6 +246,7 @@ export function formatJsonReport(reporter) {
       // Location
       file: item.file,
       line: item.line,
+      column: item.column,
       rule: item.rule,
 
       // The change
@@ -256,7 +267,7 @@ export function formatJsonReport(reporter) {
       action: {
         required: 'REVIEW_AND_DECIDE',
         options: ['APPLY', 'REJECT'],
-        howToApply: `In ${item.file}, line ${item.line}: replace "${item.original}" with "${item.suggested}"`,
+        howToApply: `In ${item.file}, line ${item.line}${item.column ? `, column ${item.column}` : ''}: replace "${item.original}" with "${item.suggested}"`,
         howToReject: 'No file changes needed; original text is correct'
       }
     })),
