@@ -8,6 +8,7 @@
  */
 import { describe, test, expect } from "@jest/globals";
 import { lint } from "markdownlint/promise";
+import { applyFixes } from "markdownlint";
 import backtickRule from "../../src/rules/backtick-code-elements.js";
 
 /**
@@ -395,6 +396,61 @@ describe("BCE001 noun-phrase 'import' in prose (#319)", () => {
       (v) => v.errorContext === "import Foundation",
     );
     expect(importErrors.length).toBeGreaterThan(0);
+  });
+});
+
+describe("BCE001 'import' before a past participle", () => {
+  test("should not flag import when an irregular participle follows", async () => {
+    const violations = await getBCE001Violations(
+      "The billing import shown above now runs nightly.",
+    );
+    expect(violations).toHaveLength(0);
+  });
+
+  test("should not flag import when a regular -ed participle follows", async () => {
+    const violations = await getBCE001Violations(
+      "The vendor import used by the parser is faster, and the ledger import created on Monday stalled.",
+    );
+    expect(violations).toHaveLength(0);
+  });
+
+  test("should leave the sentence unchanged when fixes are applied", async () => {
+    const markdown = "The billing import shown above now runs nightly.\n";
+    const violations = await getBCE001Violations(markdown);
+    expect(applyFixes(markdown, violations)).toBe(markdown);
+  });
+
+  test("should flag a bare module import", async () => {
+    const violations = await getBCE001Violations("Add import foo at the top.");
+    expect(violations.map((v) => v.errorContext)).toEqual(["import foo"]);
+  });
+
+  test("should flag a default import from a quoted module", async () => {
+    const violations = await getBCE001Violations(
+      "Add import x from 'y' to the module.",
+    );
+    expect(violations.map((v) => v.errorContext)).toEqual(["import x"]);
+  });
+
+  test("should flag an -ed module name whose stem has no vowel", async () => {
+    const violations = await getBCE001Violations(
+      "Run import sched before the loop.",
+    );
+    expect(violations.map((v) => v.errorContext)).toEqual(["import sched"]);
+  });
+
+  test("should flag a default import whose binding looks like a participle", async () => {
+    const violations = await getBCE001Violations(
+      "Add import shared from './shared' to the module.",
+    );
+    expect(violations.map((v) => v.errorContext)).toEqual(["import shared"]);
+  });
+
+  test("should flag a default import whose binding is an English noun", async () => {
+    const violations = await getBCE001Violations(
+      "Add import config from './config' to the module.",
+    );
+    expect(violations.map((v) => v.errorContext)).toEqual(["import config"]);
   });
 });
 

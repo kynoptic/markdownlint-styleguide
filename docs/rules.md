@@ -160,7 +160,7 @@ A token with a slash is a path only with positive evidence: a filename extension
 - A hyphenated word joined to emphasis or a code span, such as `*Acme*-style` or `` `Reports`-level ``. A flag after emphasis, as in `*git* --verbose`, is still flagged.
 - A match followed directly by a letter outside ASCII, so a phonetic spelling like `sim-pəl` is not split into a flag.
 - Words joined by an ellipsis (`wait...done`).
-- "import" used as an English verb or noun, as in "import data from the old system". `import os` is still flagged.
+- "import" used as an English verb or noun, as in "import data from the old system", including before a past-tense or participle verb, as in "the billing import shown above". `import os` is still flagged, and so is `import x from 'y'` whatever the imported name.
 - Plural acronyms (`PDFs`, `APIs`) and scientific or unit terms with an inner capital (`pH`, `mL`).
 
 ### Automatic fix

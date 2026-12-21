@@ -17,6 +17,7 @@ User-facing changes — new capabilities, behavior changes, fixes that affected 
 - **The DL001 rule notices files created, deleted, or edited between lints.** Editors and watch mode no longer need a restart to clear a stale result.
 - **The DTC001 rule no longer guesses the year of a year-less date.** Set `defaultYear` to have such dates checked.
 - **The BCE001 rule leaves product names like `eLedger` and `iTicket` alone.**
+- **The BCE001 rule leaves "import" alone before verbs like "shown".** A default import from a quoted module, such as `import config from './config'`, now reports whatever the imported name.
 - **The incremental lint cache no longer serves stale results.** Renamed headings, deleted targets, edited helper code, and package upgrades all invalidate cached entries.
 - **The SC001 and DTC001 rules run several times faster on long documents.**
 - **`mdsg` stops on a mistyped command, option, or preset.** It used to ignore the mistake and run the setup wizard; `--preset=basic` now works as well as `--preset basic`.

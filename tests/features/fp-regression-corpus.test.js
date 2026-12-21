@@ -223,6 +223,7 @@ const cases = [
   ['BCE001 product name with an e- or i- prefix', backtickCodeElements, 'Staff sign in through the eLedger portal or the iTicket kiosk.', 'Call useState before the first render.'],
   ['BCE001 product name joined to a version', backtickCodeElements, '| Client | Mode |\n| --- | --- |\n| Mail app iOS13 | dark |', '| Client | Mode |\n| --- | --- |\n| Run npm install | dark |'],
   ['BCE001 import followed by an English word', backtickCodeElements, 'An inline import would load the whole file, and the import does nothing else.', 'Add import os at the top of the script.'],
+  ['BCE001 import followed by a past participle', backtickCodeElements, 'The billing import shown above and the vendor import used by the parser both run nightly.', 'Run import sched before the loop.'],
   ['BCE001 footnote number after a period', backtickCodeElements, 'It fails in older desktop clients.4 Most teams test early.', 'It fails when clients.json is missing.'],
   ['BCE001 slash list of IDs or versions', backtickCodeElements, 'See ADR-021/022/024 and the 5.5/5.4-mini pair for the history.', 'See src/rules/index.js for the history.'],
   ['BU001 URL used as its own link text', noBareUrls, 'Docs. Accessed May 2, 2026. [https://example.com/docs/guide](https://example.com/docs/guide).', 'Docs. Accessed May 2, 2026. https://example.com/docs/guide'],

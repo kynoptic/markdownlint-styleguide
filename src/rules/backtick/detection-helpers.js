@@ -32,6 +32,14 @@ const importProseObjects = new Set([
   // Helper and modal verbs: "an import would load", "the import does nothing"
   'would', 'could', 'should', 'does', 'did', 'can', 'may', 'might', 'must',
   'has', 'had',
+  // Irregular past participles and past tenses: "the import shown above",
+  // "the import took an hour". Regular "-ed" forms are matched by shape in
+  // isProseImportUsage.
+  'shown', 'known', 'done', 'made', 'built', 'sent', 'found', 'given',
+  'taken', 'written', 'seen', 'kept', 'held', 'broken', 'chosen', 'hidden',
+  'drawn', 'grown', 'thrown', 'brought', 'caught', 'thought', 'begun',
+  'driven', 'spent', 'lost', 'left', 'meant', 'paid', 'told', 'said',
+  'ran', 'took', 'broke', 'went', 'came', 'began', 'wrote', 'gave',
   // Quantifiers and generic modifiers
   'new', 'old', 'more', 'something', 'everything', 'anything', 'nothing',
   'other', 'custom', 'external', 'internal', 'local', 'global', 'default',
@@ -114,7 +122,8 @@ const importFromDeterminers = new Set([
  * than a code import statement ("import Foundation").
  *
  * Signals treated as prose (#319):
- * 1. The word after `import` is a common English word, not a plausible
+ * 1. The word after `import` is a common English word or a past-tense or
+ *    participle verb form ("import shown", "import used"), not a plausible
  *    module identifier.
  * 2. `import` is preceded by a determiner or noun-marking modifier
  *    ("the import …", "bulk import …"), or a mid-sentence positional
@@ -128,7 +137,8 @@ const importFromDeterminers = new Set([
  *
  * A `from X import Y` clause counts as a real statement whatever the
  * object word — unless X is a determiner or pronoun ("from the import
- * screen"), which is always English prose.
+ * screen"), which is always English prose. So does `import Y from 'X'`
+ * with a quoted module.
  *
  * @param {string} line - Line being evaluated.
  * @param {number} start - Start index of the `import …` match.
@@ -150,8 +160,17 @@ export function isProseImportUsage(line, start, match) {
     return false;
   }
 
+  // "import shared from './shared'" is a JavaScript statement whatever the
+  // binding name, the mirror of the Python from-clause above.
+  if (/^\s+from\s+['"]/.test(line.slice(start + match.length))) {
+    return false;
+  }
+
   const objectWord = match.replace(/^import\s+/, '');
-  if (importProseObjects.has(objectWord)) {
+  // Lowercase "-ed" verb forms ("the import used by the parser") join the
+  // listed words. The stem before "-ed" must hold a vowel, so module names
+  // of that shape such as Python's sched keep firing.
+  if (importProseObjects.has(objectWord) || /^[a-z]*[aeiouy][a-z]*ed$/.test(objectWord)) {
     return true;
   }
 
